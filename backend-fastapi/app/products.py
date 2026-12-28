@@ -77,6 +77,36 @@ async def search_products(
         "updatedAt": item.updated_at, "variants": variants_by_product.get(item.id, []),
     } for item in products]
 
+@router.get("/listings/{listing_id}/history")
+async def price_history(
+    listing_id: str,
+    limit: int = Query(default=30, ge=1, le=100),
+    session: AsyncSession = Depends(get_session),
+):
+    listing = await session.scalar(
+        select(RetailerListing).join(Retailer, Retailer.id == RetailerListing.retailer_id)
+        .join(ProductVariant, ProductVariant.id == RetailerListing.product_variant_id)
+        .join(Product, Product.id == ProductVariant.product_id)
+        .where(
+            RetailerListing.id == listing_id,
+            RetailerListing.verification_status == "VERIFIED",
+            Retailer.status == "ACTIVE",
+            Product.status == "ACTIVE",
+        )
+    )
+    if listing is None:
+        raise HTTPException(status_code=404, detail="Product listing was not found.")
+    observations = (await session.scalars(
+        select(PriceObservation).where(PriceObservation.listing_id == listing.id)
+        .order_by(PriceObservation.observed_at.desc()).limit(limit)
+    )).all()
+    return [{
+        "id": item.id, "amount": str(item.amount), "currency": item.currency,
+        "availability": item.availability, "sourceLabel": item.source_label,
+        "observedAt": item.observed_at, "collectedAt": item.collected_at,
+        "shippingAmount": None if item.shipping_amount is None else str(item.shipping_amount),
+    } for item in observations]
+
 @router.get("/variants/{variant_id}/compare")
 async def compare_variant(variant_id: str, session: AsyncSession = Depends(get_session)):
     variant = await session.scalar(select(ProductVariant).join(
@@ -125,4 +155,77 @@ async def compare_variant(variant_id: str, session: AsyncSession = Depends(get_s
                 key=lambda item: Decimal(item["totalAmount"])),
         } for currency in currencies],
         "listingsWithoutObservations": len(listings) - len(comparisons),
+    }
+
+@router.get("/{product_id}")
+async def get_product(product_id: str, session: AsyncSession = Depends(get_session)):
+    product = await session.scalar(select(Product).where(
+        Product.id == product_id, Product.status == "ACTIVE"
+    ))
+    if product is None:
+        raise HTTPException(status_code=404, detail="Product was not found.")
+    variants = (await session.scalars(
+        select(ProductVariant).where(ProductVariant.product_id == product.id)
+        .order_by(ProductVariant.id.asc())
+    )).all()
+    variant_ids = [item.id for item in variants]
+    listings = []
+    if variant_ids:
+        listings = (await session.scalars(
+            select(RetailerListing).join(Retailer, Retailer.id == RetailerListing.retailer_id)
+            .where(
+                RetailerListing.product_variant_id.in_(variant_ids),
+                RetailerListing.verification_status == "VERIFIED",
+                Retailer.status == "ACTIVE",
+            ).order_by(RetailerListing.created_at.desc())
+        )).all()
+    listing_ids = [item.id for item in listings]
+    observations = []
+    if listing_ids:
+        ranked = select(
+            PriceObservation.id.label("id"),
+            func.row_number().over(
+                partition_by=PriceObservation.listing_id,
+                order_by=(PriceObservation.observed_at.desc(), PriceObservation.collected_at.desc()),
+            ).label("position"),
+        ).where(PriceObservation.listing_id.in_(listing_ids)).subquery()
+        observations = (await session.scalars(
+            select(PriceObservation).join(ranked, PriceObservation.id == ranked.c.id)
+            .where(ranked.c.position <= 20)
+            .order_by(PriceObservation.observed_at.desc())
+        )).all()
+    retailer_ids = list({item.retailer_id for item in listings})
+    retailer_rows = (await session.scalars(
+        select(Retailer).where(Retailer.id.in_(retailer_ids))
+    )).all() if retailer_ids else []
+    retailers = {item.id: item for item in retailer_rows}
+    history_by_listing: dict[str, list[dict]] = {}
+    for item in observations:
+        history_by_listing.setdefault(item.listing_id, []).append({
+            "id": item.id, "amount": str(item.amount), "currency": item.currency,
+            "availability": item.availability, "sourceLabel": item.source_label,
+            "observedAt": item.observed_at, "collectedAt": item.collected_at,
+            "shippingAmount": None if item.shipping_amount is None else str(item.shipping_amount),
+        })
+    listings_by_variant: dict[str, list[dict]] = {}
+    for listing in listings:
+        retailer = retailers.get(listing.retailer_id)
+        listings_by_variant.setdefault(listing.product_variant_id, []).append({
+            "id": listing.id, "productUrl": listing.product_url,
+            "titleAtSource": listing.title_at_source, "currency": listing.currency,
+            "retailer": None if retailer is None else {
+                "id": retailer.id, "name": retailer.name, "websiteUrl": retailer.website_url,
+            },
+            "observations": history_by_listing.get(listing.id, []),
+        })
+    return {
+        "id": product.id, "name": product.name, "brand": product.brand,
+        "description": product.description, "category": product.category,
+        "status": product.status, "createdAt": product.created_at,
+        "updatedAt": product.updated_at,
+        "variants": [{
+            "id": item.id, "sku": item.sku, "gtin": item.gtin,
+            "mpn": item.mpn, "attributes": item.attributes,
+            "listings": listings_by_variant.get(item.id, []),
+        } for item in variants],
     }
