@@ -118,7 +118,7 @@ async def add_wishlist_item(
         ))
         if existing is None:
             raise
-        return {"id": existing.id, "wishlistId": wishlist_id, "variantId": variant_id, "alreadyPresent": True}
+        raise HTTPException(status_code=409, detail="This variant is already in the wishlist.")
     await session.refresh(item)
     return {"id": item.id, "wishlistId": wishlist_id, "variantId": variant_id, "addedAt": item.added_at, "alreadyPresent": False}
 
