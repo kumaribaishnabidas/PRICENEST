@@ -1,8 +1,8 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Query, Req, UseGuards } from '@nestjs/common';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { PriceOperationsGuard } from './price-operations.guard';
-import { findProductMatchCandidates } from './product-matching';
+import { findProductMatchCandidates } from './product-matching';\nimport { OperationsAuthenticatedRequest } from './price-operations.guard';
 
 class ReviewListingDto {
   @IsString()
@@ -46,7 +46,7 @@ export class PriceOperationsController {
   }
 
   @Patch('listings/:listingId/review')
-  async reviewListing(@Param('listingId') listingId: string, @Body() body: ReviewListingDto) {
+  async reviewListing(\n    @Param('listingId') listingId: string,\n    @Body() body: ReviewListingDto,\n    @Req() request: OperationsAuthenticatedRequest,\n  ) {
     const updated = await this.prisma.$transaction(async (tx) => {
       const result = await tx.retailerListing.updateMany({
         where: { id: listingId, verificationStatus: 'PENDING' },
