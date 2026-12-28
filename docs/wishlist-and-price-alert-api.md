@@ -112,3 +112,19 @@ failures without losing the notification intent if the API process stops.
 - `401`: missing or invalid access token.
 - `404`: referenced wishlist, item, or active variant was not found.
 - `409`: duplicate wishlist item.
+
+
+## FastAPI route parity
+
+The incremental FastAPI service exposes the price-alert and notification operations at the same versioned paths as the NestJS API:
+
+- `GET /api/v1/products/me/price-alerts`
+- `POST /api/v1/products/me/price-alerts`
+- `PATCH /api/v1/products/me/price-alerts/:alertId/pause`
+- `PATCH /api/v1/products/me/price-alerts/:alertId/resume`
+- `PATCH /api/v1/products/me/price-alerts/:alertId/archive`
+- `GET /api/v1/products/me/notifications`
+
+These routes require an access-token bearer credential and enforce user ownership in the database query. Invalid state transitions and identifiers outside the caller's ownership return `404`, matching the NestJS controller behavior. The FastAPI route implementation is covered by PostgreSQL integration tests for creation, validation, state transitions, and notification isolation.
+
+The wishlist routes in FastAPI are still on the separate `/api/v1/wishlists` path and are not yet route-compatible with the NestJS `/api/v1/products/me/wishlists` endpoints. Do not switch the web client or production traffic to FastAPI for wishlists until that mismatch and the remaining response differences are resolved.
