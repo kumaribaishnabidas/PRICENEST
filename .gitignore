@@ -10,3 +10,7 @@ coverage/
 .prisma/
 .next/
 .expo/
+
+web/test-results/
+web/playwright-report/
+web/playwright/.cache/
