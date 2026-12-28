@@ -12,5 +12,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 15
     refresh_token_days: int = 30
+    price_ingestion_allow_legacy_shared_key: bool = False
+    price_ingestion_api_key: str | None = None
 
 settings = Settings()
