@@ -16,6 +16,10 @@ Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, PostgreSQL 16, Redis, 
 
 After a newly accepted observation, matching ACTIVE alerts for the exact product variant and currency are triggered when the observation amount plus known shipping is at or below the target. Alert state changes and durable notification outbox records are committed with the observation. Duplicate observations do not trigger alerts again. Money values are serialized as decimal strings. Retailer listings are filtered to verified listings from active retailers; product detail and history also require an active product. Price comparison does not mix currencies. The public NestJS service remains active while the Python port is validated.
 
+## PostgreSQL integration testing
+
+PostgreSQL integration coverage now runs in CI against an isolated PostgreSQL 16 service database. The integration test creates the mapped schema, writes a product, variant, retailer listing, price observation, alert, notification, and ingestion audit, then verifies persisted price and outbox records. This validates the mapped metadata and basic relational round-trip in a clean database; it is not yet a comparison against a restored production database or a proof that all legacy migrations are compatible.
+
 ## Migration safeguards
 
 Wishlists, moderation, and matching remain on NestJS. Alert evaluation and durable notification outbox creation are implemented in the FastAPI ingestion transaction. A standalone Python worker (`python -m app.notification_worker`) now claims outbox records with PostgreSQL row locks and SKIP LOCKED semantics, sends an authenticated idempotent webhook, recovers stale leases, and retries failures with bounded exponential backoff (maximum five attempts). It requires NOTIFICATION_WEBHOOK_URL and NOTIFICATION_WEBHOOK_TOKEN; non-local webhook URLs must use HTTPS. Do not switch clients or remove NestJS until route parity and PostgreSQL integration tests pass. No production migration or deployment is performed.
