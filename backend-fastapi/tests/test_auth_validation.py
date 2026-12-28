@@ -24,3 +24,37 @@ def test_product_routes_are_registered():
 def test_variant_comparison_is_public():
     operation = app.openapi()["paths"]["/api/v1/products/variants/{variant_id}/compare"]["get"]
     assert "security" not in operation
+
+
+def test_price_ingestion_route_is_registered():
+    paths = app.openapi()["paths"]
+    assert "/api/v1/integrations/price-observations/{listing_id}" in paths
+    assert "post" in paths["/api/v1/integrations/price-observations/{listing_id}"]
+
+
+def test_price_observation_schema_accepts_camel_case_and_decimal_money():
+    from app.price_ingestion import PriceObservationWrite
+    payload = PriceObservationWrite.model_validate({
+        "amount": "1299.00",
+        "currency": "INR",
+        "sourceLabel": "Approved feed",
+        "observedAt": "2026-12-28T10:30:00Z",
+        "externalObservationId": "feed-001",
+        "shippingAmount": "40.00",
+    })
+    assert str(payload.amount) == "1299.00"
+    assert payload.external_observation_id == "feed-001"
+
+
+def test_price_observation_schema_rejects_invalid_currency_and_money():
+    import pytest
+    from pydantic import ValidationError
+    from app.price_ingestion import PriceObservationWrite
+    base = {"amount": "10.00", "currency": "inr", "sourceLabel": "feed",
+            "observedAt": "2026-12-28T10:30:00Z"}
+    with pytest.raises(ValidationError):
+        PriceObservationWrite.model_validate(base)
+    base["currency"] = "INR"
+    base["amount"] = "10.001"
+    with pytest.raises(ValidationError):
+        PriceObservationWrite.model_validate(base)
