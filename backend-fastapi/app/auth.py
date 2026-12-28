@@ -48,7 +48,7 @@ async def register(body: RegisterRequest, session: AsyncSession = Depends(get_se
     email = str(body.email).lower()
     if await session.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
-    user = User(id=secrets.token_urlsafe(18), email=email, password_hash=password_hasher.hash(body.password), full_name=body.full_name.strip())
+    user = User(id=secrets.token_urlsafe(18), email=email, password_hash=password_hasher.hash(body.password), full_name=body.full_name.strip(), updated_at=datetime.now(timezone.utc))
     session.add(user)
     try:
         await session.flush()
