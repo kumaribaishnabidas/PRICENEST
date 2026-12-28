@@ -35,6 +35,7 @@ model User {
   updatedAt    DateTime      @updatedAt
   wishlists    Wishlist[]
   priceAlerts  PriceAlert[]
+  refreshSessions RefreshSession[]
 }
 
 model Retailer {
@@ -134,4 +135,16 @@ model PriceAlert {
   user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
+}
+
+model RefreshSession {
+  id          String    @id @default(cuid())
+  userId      String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
