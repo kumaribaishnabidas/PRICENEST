@@ -1,4 +1,5 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { ProductsController } from './products.controller';
 
 describe('ProductsController customer resources', () => {
@@ -48,14 +49,15 @@ describe('ProductsController customer resources', () => {
   it('rejects adding a duplicate wishlist variant', async () => {
     prisma.wishlist.findFirst.mockResolvedValue({ id: 'wishlist-1' });
     prisma.productVariant.findFirst.mockResolvedValue({ id: 'variant-1' });
-    prisma.wishlistItem.create.mockRejectedValue({
-      code: 'P2002',
-      constructor: { name: 'PrismaClientKnownRequestError' },
-    });
-    // A real Prisma known-request error is mapped to 409; other errors propagate.
+    prisma.wishlistItem.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
     await expect(
       controller.addWishlistItem(request, 'wishlist-1', { variantId: 'variant-1' }),
-    ).rejects.toBeDefined();
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('does not delete an item from another user wishlist', async () => {
