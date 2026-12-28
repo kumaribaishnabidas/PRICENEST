@@ -1,6 +1,7 @@
 export interface MatchVariant {
   gtin?: string | null;
   mpn?: string | null;
+  attributes?: Record<string, unknown> | null;
 }
 
 export interface MatchProduct {
@@ -21,11 +22,33 @@ export interface ProductMatchCandidate {
 
 function normalize(value?: string | null): string {
   return (value ?? '').normalize('NFKC').trim().toLocaleLowerCase('en-US')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ');
+    .replace(/[^\\p{L}\\p{N}]+/gu, ' ').replace(/\\s+/g, ' ');
 }
 
 function normalizedIdentifier(value?: string | null): string {
   return (value ?? '').replace(/[^a-z0-9]/gi, '').toLocaleLowerCase('en-US');
+}
+
+function normalizedAttributeValue(value: unknown): string | null {
+  if (typeof value === 'string') return normalize(value);
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  if (typeof value === 'boolean') return String(value);
+  return null;
+}
+
+function matchingAttributeCount(left?: Record<string, unknown> | null, right?: Record<string, unknown> | null): number {
+  if (!left || !right) return 0;
+  let matches = 0;
+  for (const [key, value] of Object.entries(left)) {
+    const normalizedKey = normalize(key);
+    const leftValue = normalizedAttributeValue(value);
+    if (!normalizedKey || leftValue === null || !(normalizedKey in Object.fromEntries(
+      Object.entries(right).map(([rightKey, rightValue]) => [normalize(rightKey), rightValue]),
+    ))) continue;
+    const rightEntry = Object.entries(right).find(([rightKey]) => normalize(rightKey) === normalizedKey);
+    if (rightEntry && leftValue === normalizedAttributeValue(rightEntry[1])) matches += 1;
+  }
+  return matches;
 }
 
 export function findProductMatchCandidates(
@@ -58,6 +81,10 @@ export function findProductMatchCandidates(
           if (leftMpn && rightMpn && leftMpn === rightMpn && sourceBrand && sourceBrand === candidateBrand) {
             score = Math.max(score, 90);
             evidence.push('Exact MPN and brand match');
+          }
+          if (sourceBrand && sourceBrand === candidateBrand && matchingAttributeCount(left.attributes, right.attributes) >= 2) {
+            score = Math.max(score, 70);
+            evidence.push('Two or more matching variant attributes and brand');
           }
         }
       }
