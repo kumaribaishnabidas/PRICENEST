@@ -219,3 +219,66 @@ async def test_price_ingestion_api_triggers_alert_once_and_queues_notification(
         assert observation_count == 1
     finally:
         app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.mark.asyncio
+async def test_public_product_detail_comparison_and_history(postgres_session):
+    from httpx import ASGITransport, AsyncClient
+
+    from app.database import get_session
+    from app.main import app
+
+    session = postgres_session
+    product_id, variant_id = str(uuid4()), str(uuid4())
+    retailer_id, listing_id = str(uuid4()), str(uuid4())
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    session.add_all([
+        Product(id=product_id, name="Verified Test Headphones", brand="Studio", status="ACTIVE"),
+        Retailer(id=retailer_id, name="Verified Test Store", status="ACTIVE"),
+    ])
+    await session.flush()
+    session.add(ProductVariant(
+        id=variant_id, product_id=product_id, sku="HEADPHONES-BLK",
+        gtin="8901234567890", attributes={"colour": "black"},
+    ))
+    await session.flush()
+    session.add(RetailerListing(
+        id=listing_id, retailer_id=retailer_id, product_variant_id=variant_id,
+        external_id="verified-headphones-1", product_url="https://store.example/headphones",
+        title_at_source="Studio Headphones Black", currency="INR",
+        verification_status="VERIFIED",
+    ))
+    await session.flush()
+    session.add_all([
+        PriceObservation(
+            id=str(uuid4()), listing_id=listing_id, amount=Decimal("4999.00"),
+            currency="INR", source_label="integration-test", observed_at=now,
+            shipping_amount=Decimal("100.00"), external_observation_id="headphones-old",
+        ),
+        PriceObservation(
+            id=str(uuid4()), listing_id=listing_id, amount=Decimal("4599.00"),
+            currency="INR", source_label="integration-test", observed_at=now,
+            shipping_amount=Decimal("100.00"), external_observation_id="headphones-latest",
+        ),
+    ])
+    await session.commit()
+
+    async def override_session():
+        yield session
+
+    app.dependency_overrides[get_session] = override_session
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            detail = await client.get(f"/api/v1/products/{product_id}")
+            comparison = await client.get(f"/api/v1/products/variants/{variant_id}/compare")
+            history = await client.get(f"/api/v1/products/listings/{listing_id}/history")
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["variants"][0]["listings"][0]["id"] == listing_id
+        assert comparison.status_code == 200, comparison.text
+        offer = comparison.json()["currencyGroups"][0]["offers"][0]
+        assert offer["amount"] == "4599.00"
+        assert offer["totalAmount"] == "4699.00"
+        assert history.status_code == 200, history.text
+        assert len(history.json()) == 2
+    finally:
+        app.dependency_overrides.pop(get_session, None)
