@@ -41,3 +41,15 @@ Example approval request body:
 ```
 
 Use `INACTIVE` to reject a submission. A decision is accepted only while the product remains in `NEEDS_REVIEW`; a repeated or stale decision returns a conflict rather than silently overwriting a later state. These endpoints do not create retailer listings or verify retailer claims; those remain separate workflows.
+
+
+## Retailer listing verification
+
+New retailer listings start in `PENDING` and are excluded from public product search, product details, price history, and price comparison until an operator verifies them. Existing listings are migrated as `VERIFIED` to preserve current catalogue behaviour.
+
+The dedicated operations credential can review listings:
+
+- `GET /api/v1/integrations/operations/listings/pending-review?limit=50` lists pending retailer listings with their retailer and matched product variant context.
+- `PATCH /api/v1/integrations/operations/listings/:listingId/review` accepts `{ "status": "VERIFIED" }` or `{ "status": "REJECTED" }`.
+
+Price ingestion is accepted only for verified listings. A listing can be reviewed once; stale or repeated decisions return `409 Conflict`. Verification confirms that the listing-to-variant association was reviewed operationally; it does not independently guarantee that every future retailer price observation is accurate.
