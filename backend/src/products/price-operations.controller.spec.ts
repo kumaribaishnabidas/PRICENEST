@@ -1,9 +1,10 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { PriceOperationsController } from './price-operations.controller';
 
 describe('PriceOperationsController', () => {
   const prisma = {
     retailer: { findUnique: jest.fn() },
+    product: { findMany: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
     priceIngestionAudit: { groupBy: jest.fn(), findFirst: jest.fn() },
   };
   const controller = new PriceOperationsController(prisma as never);
@@ -65,4 +66,42 @@ describe('PriceOperationsController', () => {
     await expect(controller.retailerHealth('missing')).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.priceIngestionAudit.groupBy).not.toHaveBeenCalled();
   });
+
+  it('lists only products awaiting review', async () => {
+    prisma.product.findMany.mockResolvedValue([{ id: 'product-1', status: 'NEEDS_REVIEW' }]);
+    const result = await controller.pendingProducts();
+    expect(result).toEqual([{ id: 'product-1', status: 'NEEDS_REVIEW' }]);
+    expect(prisma.product.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { status: 'NEEDS_REVIEW' },
+      take: 50,
+    }));
+  });
+
+  it('publishes a product only when it is awaiting review', async () => {
+    prisma.product.updateMany.mockResolvedValue({ count: 1 });
+    prisma.product.findUnique.mockResolvedValue({
+      id: 'product-1', name: 'Sample', status: 'ACTIVE',
+    });
+    await expect(controller.reviewProduct('product-1', { status: 'ACTIVE' }))
+      .resolves.toMatchObject({ id: 'product-1', status: 'ACTIVE' });
+    expect(prisma.product.updateMany).toHaveBeenCalledWith({
+      where: { id: 'product-1', status: 'NEEDS_REVIEW' },
+      data: { status: 'ACTIVE' },
+    });
+  });
+
+  it('rejects a product that is no longer awaiting review', async () => {
+    prisma.product.updateMany.mockResolvedValue({ count: 0 });
+    prisma.product.findUnique.mockResolvedValue({ id: 'product-1' });
+    await expect(controller.reviewProduct('product-1', { status: 'INACTIVE' }))
+      .rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('returns not found for an unknown product review request', async () => {
+    prisma.product.updateMany.mockResolvedValue({ count: 0 });
+    prisma.product.findUnique.mockResolvedValue(null);
+    await expect(controller.reviewProduct('missing', { status: 'ACTIVE' }))
+      .rejects.toBeInstanceOf(NotFoundException);
+  });
+
 });
