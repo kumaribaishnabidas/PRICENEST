@@ -19,6 +19,8 @@ from app.models import (
     Retailer,
     RetailerListing,
     User,
+    Wishlist,
+    WishlistItem,
 )
 
 
@@ -281,5 +283,63 @@ async def test_public_product_detail_comparison_and_history(postgres_session):
         assert offer["totalAmount"] == "4699.00"
         assert history.status_code == 200, history.text
         assert len(history.json()) == 2
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.mark.asyncio
+async def test_wishlist_is_user_scoped_and_item_addition_is_idempotent(postgres_session):
+    from datetime import timedelta
+    import jwt
+    from httpx import ASGITransport, AsyncClient
+
+    from app.database import get_session
+    from app.main import app
+    from app.settings import settings
+
+    session = postgres_session
+    user_id, other_user_id = str(uuid4()), str(uuid4())
+    product_id, variant_id = str(uuid4()), str(uuid4())
+    wishlist_id = str(uuid4())
+    session.add_all([
+        User(id=user_id, email=f"{user_id}@wishlist.test", password_hash="test", full_name="Wishlist Owner"),
+        User(id=other_user_id, email=f"{other_user_id}@wishlist.test", password_hash="test", full_name="Other User"),
+        Product(id=product_id, name="Wishlist Product", status="ACTIVE"),
+    ])
+    await session.flush()
+    session.add(ProductVariant(id=variant_id, product_id=product_id, sku="WISH-001"))
+    session.add(Wishlist(id=wishlist_id, user_id=user_id, name="Saved Products"))
+    await session.commit()
+    token = jwt.encode({
+        "sub": user_id, "type": "access",
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=10),
+    }, settings.jwt_access_secret, algorithm=settings.jwt_algorithm)
+    other_token = jwt.encode({
+        "sub": other_user_id, "type": "access",
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=10),
+    }, settings.jwt_access_secret, algorithm=settings.jwt_algorithm)
+
+    async def override_session():
+        yield session
+
+    app.dependency_overrides[get_session] = override_session
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            headers = {"Authorization": f"Bearer {token}"}
+            first = await client.post(f"/api/v1/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers=headers)
+            assert first.status_code == 201, first.text
+            assert first.json()["alreadyPresent"] is False
+            duplicate = await client.post(f"/api/v1/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers=headers)
+            assert duplicate.status_code == 201, duplicate.text
+            assert duplicate.json()["alreadyPresent"] is True
+            listing = await client.get("/api/v1/wishlists", headers=headers)
+            assert listing.status_code == 200, listing.text
+            assert len(listing.json()) == 1
+            assert len(listing.json()[0]["items"]) == 1
+            forbidden = await client.get("/api/v1/wishlists", headers={"Authorization": f"Bearer {other_token}"})
+            assert forbidden.status_code == 200
+            assert forbidden.json() == []
+            foreign = await client.post(f"/api/v1/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers={"Authorization": f"Bearer {other_token}"})
+            assert foreign.status_code == 404
     finally:
         app.dependency_overrides.pop(get_session, None)
