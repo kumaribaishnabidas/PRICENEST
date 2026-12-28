@@ -45,7 +45,7 @@ This is an evidence-based checklist, not a claim of launch readiness. A checked 
 - [x] Idempotent ingestion and audit outcomes.
 - [x] Input DTO validation rejects unknown fields.
 - [x] Exact CORS origin allowlist and baseline security headers.
-- [ ] Automated secret scanning of repository history and CI.
+- [x] Gitleaks CI scans repository content and commit history.
 - [ ] Rate limiting for authentication, registration, ingestion and operations.
 - [ ] Production HttpOnly/Secure/SameSite cookie-based session architecture and CSRF strategy.
 - [ ] Production HTTPS, TLS termination and trusted-proxy verification.
