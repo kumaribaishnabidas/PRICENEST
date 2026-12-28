@@ -1,6 +1,6 @@
 # Product price comparison
 
-`GET /api/v1/products/variants/:variantId/compare` returns the latest known observation for each active retailer listing of the exact product variant.
+`GET /api/v1/products/variants/:variantId/compare` returns the latest known observation for each active, verified retailer listing of the exact product variant. Pending and rejected listings are excluded from public product details, price history, and comparison.
 
 Offers are grouped by currency. Amounts in different currencies are never ranked together.
 
