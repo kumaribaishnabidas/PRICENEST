@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Get,
   NotFoundException,
@@ -11,6 +12,27 @@ import {
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { JwtAccessGuard } from '../auth/jwt-access.guard';
 import { PrismaService } from '../prisma/prisma.service';
+
+class CreateProductVariantDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  sku?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(14)
+  gtin?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  mpn?: string;
+
+  @IsOptional()
+  attributes?: Record<string, unknown>;
+}
 
 class CreateProductDto {
   @IsString()
@@ -193,6 +215,40 @@ export class ProductsController {
     });
     if (!product) throw new NotFoundException('Product was not found.');
     return product;
+  }
+
+  @Post(':productId/variants')
+  @UseGuards(JwtAccessGuard)
+  async createVariant(
+    @Param('productId') productId: string,
+    @Body() body: CreateProductVariantDto,
+  ) {
+    const product = await this.prisma.product.findUnique({
+      where: { id: productId },
+      select: { id: true },
+    });
+    if (!product) throw new NotFoundException('Product was not found.');
+
+    const gtin = body.gtin?.trim() || undefined;
+    if (gtin) {
+      const existing = await this.prisma.productVariant.findFirst({
+        where: { gtin },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new ConflictException('A product variant with this GTIN already exists.');
+      }
+    }
+
+    return this.prisma.productVariant.create({
+      data: {
+        productId,
+        sku: body.sku?.trim() || null,
+        gtin,
+        mpn: body.mpn?.trim() || null,
+        attributes: body.attributes,
+      },
+    });
   }
 
   @Post()
