@@ -241,15 +241,22 @@ export class ProductsController {
       }
     }
 
-    return this.prisma.productVariant.create({
-      data: {
-        productId,
-        sku: body.sku?.trim() || null,
-        gtin,
-        mpn: body.mpn?.trim() || null,
-        attributes: body.attributes,
-      },
-    });
+    try {
+      return await this.prisma.productVariant.create({
+        data: {
+          productId,
+          sku: body.sku?.trim() || null,
+          gtin,
+          mpn: body.mpn?.trim() || null,
+          attributes: body.attributes,
+        },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('A product variant with this GTIN already exists.');
+      }
+      throw error;
+    }
   }
 
   @Post()
