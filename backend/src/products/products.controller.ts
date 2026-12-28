@@ -31,7 +31,7 @@ class CreateProductVariantDto {
 
   @IsOptional()
   @IsObject()
-  attributes?: Record<string, unknown>;
+  attributes?: Prisma.InputJsonValue;
 }
 
 class CreateProductDto {
