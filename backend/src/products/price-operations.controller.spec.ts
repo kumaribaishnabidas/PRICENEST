@@ -117,6 +117,44 @@ describe('PriceOperationsController', () => {
     expect(prisma.product.findMany).not.toHaveBeenCalled();
   });
 
+  it('returns explainable match candidates without merging products', async () => {
+    prisma.product.findUnique.mockResolvedValue({
+      id: 'source',
+      name: 'Wireless Headphones X',
+      brand: 'Acme Audio',
+      category: 'Audio',
+      variants: [{ gtin: '12345678', mpn: 'AA-X1' }],
+    });
+    prisma.product.findMany.mockResolvedValue([{
+      id: 'candidate',
+      name: 'Wireless-Headphones X',
+      brand: 'ACME AUDIO',
+      category: 'Audio',
+      variants: [],
+    }]);
+
+    const result = await controller.productMatchCandidates('source');
+    expect(result).toMatchObject({
+      sourceProductId: 'source',
+      automaticMerge: false,
+      candidates: [{ productId: 'candidate', score: 80 }],
+    });
+    expect(prisma.product.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: { not: 'source' }, status: { in: ['ACTIVE', 'NEEDS_REVIEW'] } },
+    }));
+  });
+
+  it('returns not found when the source product does not exist', async () => {
+    prisma.product.findUnique.mockResolvedValue(null);
+    await expect(controller.productMatchCandidates('missing')).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.product.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['0', '251', '1.5', 'abc'])('rejects invalid match-candidate limit %s', async (limit) => {
+    await expect(controller.productMatchCandidates('source', limit)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.product.findUnique).not.toHaveBeenCalled();
+  });
+
   it('publishes a product only when it is awaiting review', async () => {
     prisma.product.updateMany.mockResolvedValue({ count: 1 });
     prisma.product.findUnique.mockResolvedValue({
