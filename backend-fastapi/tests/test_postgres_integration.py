@@ -111,3 +111,111 @@ async def test_prisma_mapped_price_and_alert_records_round_trip(postgres_session
     notification = await session.get(AlertNotification, notification_id)
     assert notification.status == "PENDING"
     assert notification.price_alert_id == alert_id
+
+
+@pytest.mark.asyncio
+async def test_price_ingestion_api_triggers_alert_once_and_queues_notification(
+    postgres_session, monkeypatch
+):
+    from httpx import ASGITransport, AsyncClient
+
+    from app.database import get_session
+    from app.main import app
+
+    session = postgres_session
+    user_id, product_id = str(uuid4()), str(uuid4())
+    variant_id = str(uuid4())
+    retailer_id = "retailer-integration"
+    listing_id, alert_id = "listing-integration", str(uuid4())
+    user = User(
+        id=user_id,
+        email=f"{user_id}@api-integration.test",
+        password_hash="argon2-test-hash",
+        full_name="API Integration User",
+    )
+    product = Product(
+        id=product_id, name="API Integration Device",
+        brand="Example", status="ACTIVE",
+    )
+    retailer = Retailer(
+        id=retailer_id, name="API Integration Retailer", status="ACTIVE",
+    )
+    session.add_all([user, product, retailer])
+    await session.flush()
+    session.add(ProductVariant(
+        id=variant_id, product_id=product_id, sku="API-INT-001",
+        attributes={"finish": "graphite"},
+    ))
+    await session.flush()
+    session.add_all([
+        RetailerListing(
+            id=listing_id, retailer_id=retailer_id,
+            product_variant_id=variant_id, external_id="api-integration-listing",
+            product_url="https://retailer.example/api-integration",
+            title_at_source="API Integration Device", currency="INR",
+            verification_status="VERIFIED",
+        ),
+        PriceAlert(
+            id=alert_id, user_id=user_id, product_variant_id=variant_id,
+            target_amount=Decimal("11000.00"), currency="INR", status="ACTIVE",
+        ),
+    ])
+    await session.commit()
+
+    ingestion_secret = "integration-test-retailer-secret-with-high-entropy"
+    monkeypatch.setenv(
+        "PRICE_INGESTION_API_KEY_RETAILER_INTEGRATION", ingestion_secret
+    )
+
+    async def override_session():
+        yield session
+
+    app.dependency_overrides[get_session] = override_session
+    try:
+        payload = {
+            "amount": "10000.00",
+            "currency": "INR",
+            "sourceLabel": "integration-test",
+            "observedAt": datetime.now(timezone.utc).isoformat(),
+            "shippingAmount": "500.00",
+            "externalObservationId": "api-integration-observation-1",
+        }
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            first = await client.post(
+                f"/api/v1/integrations/price-observations/{listing_id}",
+                json=payload,
+                headers={"X-Price-Ingestion-Key": ingestion_secret},
+            )
+            assert first.status_code == 201, first.text
+            assert first.json()["duplicate"] is False
+            assert first.json()["alertsTriggered"] == 1
+            assert first.json()["notificationsQueued"] == 1
+
+            duplicate = await client.post(
+                f"/api/v1/integrations/price-observations/{listing_id}",
+                json=payload,
+                headers={"X-Price-Ingestion-Key": ingestion_secret},
+            )
+            assert duplicate.status_code == 201, duplicate.text
+            assert duplicate.json()["duplicate"] is True
+            assert duplicate.json()["alertsTriggered"] == 0
+            assert duplicate.json()["notificationsQueued"] == 0
+
+        alert = await session.get(PriceAlert, alert_id)
+        assert alert.status == "TRIGGERED"
+        notification_count = await session.scalar(
+            select(func.count()).select_from(AlertNotification).where(
+                AlertNotification.price_alert_id == alert_id
+            )
+        )
+        observation_count = await session.scalar(
+            select(func.count()).select_from(PriceObservation).where(
+                PriceObservation.listing_id == listing_id
+            )
+        )
+        assert notification_count == 1
+        assert observation_count == 1
+    finally:
+        app.dependency_overrides.pop(get_session, None)
