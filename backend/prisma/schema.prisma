@@ -38,6 +38,12 @@ enum PriceIngestionOutcome {
   DUPLICATE
 }
 
+enum ListingVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
 model User {
   id           String        @id @default(cuid())
   email        String        @unique
@@ -94,6 +100,8 @@ model RetailerListing {
   productUrl       String
   titleAtSource    String
   currency         String
+  verificationStatus ListingVerificationStatus @default(PENDING)
+  verificationReviewedAt DateTime?
   createdAt        DateTime         @default(now())
   retailer         Retailer         @relation(fields: [retailerId], references: [id], onDelete: Restrict)
   variant          ProductVariant   @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
@@ -102,6 +110,7 @@ model RetailerListing {
 
   @@unique([retailerId, externalId])
   @@index([productVariantId])
+  @@index([verificationStatus, createdAt])
 }
 
 model PriceObservation {
