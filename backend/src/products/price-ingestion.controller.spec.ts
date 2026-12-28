@@ -107,6 +107,7 @@ describe('PriceIngestionController', () => {
       retailerId: 'retailer-1',
       currency: 'USD',
       productVariantId: 'variant-1',
+      verificationStatus: 'VERIFIED',
     });
 
     await expect(controller.create('listing-1', body)).rejects.toBeInstanceOf(BadRequestException);
@@ -125,6 +126,7 @@ describe('PriceIngestionController', () => {
       retailerId: 'retailer-1',
       currency: 'INR',
       productVariantId: 'variant-1',
+      verificationStatus: 'VERIFIED',
     });
     prisma.priceObservation.findFirst.mockResolvedValue({ id: 'observation-existing' });
 
@@ -156,6 +158,7 @@ describe('PriceIngestionController', () => {
       retailerId: 'retailer-1',
       currency: 'INR',
       productVariantId: 'variant-1',
+      verificationStatus: 'VERIFIED',
     });
     tx.priceAlert.findMany.mockResolvedValue([]);
 
@@ -177,6 +180,7 @@ describe('PriceIngestionController', () => {
       retailerId: 'retailer-1',
       currency: 'INR',
       productVariantId: 'variant-1',
+      verificationStatus: 'VERIFIED',
     });
 
     await expect(
