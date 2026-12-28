@@ -180,6 +180,40 @@ export class PriceOperationsController {
     });
   }
 
+  @Get('review-audits')
+  async reviewAudits(
+    @Query('entityType') entityTypeValue?: string,
+    @Query('entityId') entityId?: string,
+    @Query('limit') limitValue?: string,
+  ) {
+    const limit = limitValue === undefined ? 50 : Number(limitValue);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new BadRequestException('limit must be an integer between 1 and 100.');
+    }
+    if (entityTypeValue !== undefined && !['PRODUCT', 'RETAILER_LISTING'].includes(entityTypeValue)) {
+      throw new BadRequestException('entityType must be PRODUCT or RETAILER_LISTING.');
+    }
+    if (entityId !== undefined && (entityId.trim().length === 0 || entityId.length > 128)) {
+      throw new BadRequestException('entityId must contain between 1 and 128 characters.');
+    }
+    return this.prisma.operationsReviewAudit.findMany({
+      where: {
+        ...(entityTypeValue ? { entityType: entityTypeValue } : {}),
+        ...(entityId ? { entityId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      select: {
+        id: true,
+        entityType: true,
+        entityId: true,
+        previousStatus: true,
+        newStatus: true,
+        createdAt: true,
+      },
+    });
+  }
+
   @Get('retailers/:retailerId/health')
   async retailerHealth(@Param('retailerId') retailerId: string) {
     const retailer = await this.prisma.retailer.findUnique({
