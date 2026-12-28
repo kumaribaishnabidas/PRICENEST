@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Body,
   Controller,
   NotFoundException,
@@ -62,9 +63,13 @@ export class PriceIngestionController {
   ) {
     const listing = await this.prisma.retailerListing.findUnique({
       where: { id: listingId },
-      select: { id: true, retailerId: true, currency: true, productVariantId: true },
+      select: { id: true, retailerId: true, currency: true, productVariantId: true, verificationStatus: true },
     });
     if (!listing) throw new NotFoundException('Retailer listing was not found.');
+
+    if (listing.verificationStatus !== 'VERIFIED') {
+      throw new ConflictException('Price observations are accepted only for verified retailer listings.');
+    }
 
     if (body.currency !== listing.currency) {
       throw new BadRequestException('Observation currency must match the retailer listing currency.');
