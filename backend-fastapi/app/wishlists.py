@@ -63,8 +63,8 @@ async def list_wishlists(
             .order_by(WishlistItem.added_at.desc())
         )).all()
         result.append({
-            "id": wishlist.id, "name": wishlist.name, "createdAt": wishlist.created_at,
-            "items": [{"id": item.id, "variantId": item.variant_id, "addedAt": item.added_at} for item in items],
+            "id": wishlist.id, "userId": wishlist.user_id, "name": wishlist.name, "createdAt": wishlist.created_at,
+            "items": [{"id": item.id, "wishlistId": item.wishlist_id, "variantId": item.variant_id, "addedAt": item.added_at} for item in items],
         })
     return result
 
@@ -82,7 +82,7 @@ async def create_wishlist(
     session.add(wishlist)
     await session.commit()
     await session.refresh(wishlist)
-    return {"id": wishlist.id, "name": wishlist.name, "createdAt": wishlist.created_at, "items": []}
+    return {"id": wishlist.id, "userId": wishlist.user_id, "name": wishlist.name, "createdAt": wishlist.created_at, "items": []}
 
 
 @router.post("/{wishlist_id}/items", status_code=201)
@@ -120,7 +120,7 @@ async def add_wishlist_item(
             raise
         raise HTTPException(status_code=409, detail="This variant is already in the wishlist.")
     await session.refresh(item)
-    return {"id": item.id, "wishlistId": wishlist_id, "variantId": variant_id, "addedAt": item.added_at, "alreadyPresent": False}
+    return {"id": item.id, "wishlistId": wishlist_id, "variantId": variant_id, "addedAt": item.added_at}
 
 
 @router.delete("/{wishlist_id}/items/{item_id}")
