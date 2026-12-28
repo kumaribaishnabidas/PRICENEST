@@ -127,4 +127,4 @@ The incremental FastAPI service exposes the price-alert and notification operati
 
 These routes require an access-token bearer credential and enforce user ownership in the database query. Invalid state transitions and identifiers outside the caller's ownership return `404`, matching the NestJS controller behavior. The FastAPI route implementation is covered by PostgreSQL integration tests for creation, validation, state transitions, and notification isolation.
 
-The wishlist routes in FastAPI are still on the separate `/api/v1/wishlists` path and are not yet route-compatible with the NestJS `/api/v1/products/me/wishlists` endpoints. Do not switch the web client or production traffic to FastAPI for wishlists until that mismatch and the remaining response differences are resolved.
+FastAPI wishlist routes now use the NestJS-compatible `/api/v1/products/me/wishlists` prefix. Listing, creation, item addition, and item deletion use the same route shapes; duplicate additions return `409`, and deletion identifies the wishlist item by its item ID. Ownership is checked before item operations. PostgreSQL integration tests cover these route and response contracts.
