@@ -187,7 +187,7 @@ describe('PriceOperationsController', () => {
     await expect(controller.reviewAudits('PRODUCT', 'product-1', '20')).resolves.toEqual(audit);
     expect(prisma.operationsReviewAudit.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { entityType: 'PRODUCT', entityId: 'product-1' },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 20,
     }));
   });
