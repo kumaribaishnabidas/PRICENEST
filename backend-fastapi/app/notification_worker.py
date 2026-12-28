@@ -21,6 +21,11 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def _retry_delay_seconds(attempts: int) -> int:
+    """Bounded exponential retry delay for a one-based delivery attempt."""
+    return min(3600, 30 * (2 ** max(0, attempts - 1)))
+
+
 def _webhook_config() -> tuple[str, str]:
     url = os.environ.get("NOTIFICATION_WEBHOOK_URL", "").strip()
     token = os.environ.get("NOTIFICATION_WEBHOOK_TOKEN", "").strip()
@@ -44,7 +49,10 @@ async def _claim_batch(session_factory: async_sessionmaker[AsyncSession]) -> lis
                 .where(
                     AlertNotification.status == "PROCESSING",
                     AlertNotification.attempts >= MAX_ATTEMPTS,
-                    AlertNotification.locked_at < lease_cutoff,
+                    (
+                        AlertNotification.locked_at.is_(None)
+                        | (AlertNotification.locked_at < lease_cutoff)
+                    ),
                 )
                 .values(
                     status="FAILED",
@@ -67,7 +75,10 @@ async def _claim_batch(session_factory: async_sessionmaker[AsyncSession]) -> lis
                     )
                     | (
                         (AlertNotification.status == "PROCESSING")
-                        & (AlertNotification.locked_at < lease_cutoff)
+                        & (
+                            AlertNotification.locked_at.is_(None)
+                            | (AlertNotification.locked_at < lease_cutoff)
+                        )
                         & (AlertNotification.attempts < MAX_ATTEMPTS)
                     )
                 )
@@ -102,6 +113,7 @@ async def _payload(session: AsyncSession, notification_id: str) -> dict | None:
         "user": {"id": user.id, "email": user.email, "fullName": user.full_name},
         "alert": {
             "id": alert.id,
+            "productVariantId": alert.product_variant_id,
             "targetAmount": str(alert.target_amount),
             "currency": alert.currency,
         },
@@ -150,7 +162,7 @@ async def _deliver(
                 )
     except Exception as exc:
         now = _utc_now()
-        delay_seconds = min(3600, 30 * (2 ** max(0, attempts - 1)))
+        delay_seconds = _retry_delay_seconds(attempts)
         next_attempt = None if attempts >= MAX_ATTEMPTS else now + timedelta(seconds=delay_seconds)
         async with session_factory() as session:
             async with session.begin():
