@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { NotificationDeliveryStatus, PrismaClient } from '@prisma/client';
+import { NotificationDeliveryStatus, Prisma, PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 const batchSize = 20;
@@ -36,7 +36,7 @@ async function claimBatch(): Promise<Array<{ id: string; attempts: number }>> {
         lastError: 'Worker lease expired after the final delivery attempt.',
       },
     });
-    return tx.$queryRaw<Array<{ id: string; attempts: number }>>`
+    return tx.$queryRaw<Array<{ id: string; attempts: number }>>(Prisma.sql`
     UPDATE "AlertNotification"
     SET "status" = 'PROCESSING'::"NotificationDeliveryStatus",
         "attempts" = "attempts" + 1,
