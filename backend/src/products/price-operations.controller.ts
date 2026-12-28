@@ -62,6 +62,7 @@ export class PriceOperationsController {
           data: {
             entityType: 'RETAILER_LISTING',
             entityId: listingId,
+            actorUserId: request?.operationsActor?.userId ?? null,
             previousStatus: 'PENDING',
             newStatus: body.status,
           },
@@ -164,6 +165,7 @@ export class PriceOperationsController {
           data: {
             entityType: 'PRODUCT',
             entityId: productId,
+            actorUserId: request?.operationsActor?.userId ?? null,
             previousStatus: 'NEEDS_REVIEW',
             newStatus: body.status,
           },
