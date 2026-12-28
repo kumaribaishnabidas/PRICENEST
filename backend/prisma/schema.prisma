@@ -38,7 +38,7 @@ enum PriceIngestionOutcome {
   DUPLICATE
 }
 
-enum ListingVerificationStatus {
+enum OperationsOperatorRole {\n  REVIEWER\n  ADMIN\n}\n\nenum ListingVerificationStatus {
   PENDING
   VERIFIED
   REJECTED
