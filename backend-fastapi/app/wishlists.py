@@ -18,6 +18,10 @@ class WishlistCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
 
 
+class WishlistItemCreate(BaseModel):
+    variantId: str = Field(min_length=1, max_length=128)
+
+
 async def _authenticated_user_id(authorization: str | None, session: AsyncSession) -> str:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="Authentication is required.")
@@ -84,14 +88,14 @@ async def create_wishlist(
 @router.post("/{wishlist_id}/items", status_code=201)
 async def add_wishlist_item(
     wishlist_id: str,
-    body: dict,
+    body: WishlistItemCreate,
     authorization: str | None = Header(default=None),
     session: AsyncSession = Depends(get_session),
 ):
     user_id = await _authenticated_user_id(authorization, session)
     await _owned_wishlist(wishlist_id, user_id, session)
-    variant_id = body.get("variantId")
-    if not isinstance(variant_id, str) or not variant_id.strip():
+    variant_id = body.variantId.strip()
+    if not variant_id:
         raise HTTPException(status_code=422, detail="variantId is required.")
     variant = await session.scalar(select(ProductVariant).join(
         Product, Product.id == ProductVariant.product_id,
