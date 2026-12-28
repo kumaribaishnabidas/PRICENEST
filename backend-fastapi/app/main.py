@@ -1,0 +1,25 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.settings import settings
+
+app = FastAPI(
+    title="PRICENEST API",
+    version="0.1.0",
+    description="Versioned REST API. Domain routes are being migrated from the legacy service.",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+)
+
+allowed_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Organization-Id", "X-Price-Ingestion-Key", "X-Price-Operations-Key"],
+)
+
+@app.get("/api/v1/health", tags=["operations"])
+async def health() -> dict[str, str]:
+    return {"status": "ok", "service": "pricenest-api", "runtime": "python"}
