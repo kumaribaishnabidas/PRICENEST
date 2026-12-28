@@ -96,7 +96,7 @@ class PriceAlert(Base):
     __table_args__ = (Index("PriceAlert_userId_status_idx", "userId", "status"),)
     id: Mapped[str] = mapped_column(String, primary_key=True)
     user_id: Mapped[str] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE"))
-    product_variant_id: Mapped[str] = mapped_column("productVariantId", ForeignKey("ProductVariant.id", ondelete="CASCADE"))
+    product_variant_id: Mapped[str] = mapped_column("productVariantId", String)
     target_amount: Mapped[Decimal] = mapped_column("targetAmount", Numeric(12, 2))
     currency: Mapped[str] = mapped_column(String)
     status: Mapped[str] = mapped_column(SAEnum("ACTIVE", "PAUSED", "TRIGGERED", "ARCHIVED", name="AlertStatus"), default="ACTIVE")
