@@ -43,7 +43,7 @@ test('account workspace loads wishlists, alerts and notification delivery', asyn
   await page.route('**/api/v1/products/me/notifications', route => route.fulfill({json:[{id:'notice-1',priceAlertId:'alert-1',status:'PENDING',attempts:0,createdAt:'2026-12-28T10:00:00.000Z'}]}));
   await page.goto('/account');
   await expect(page.getByRole('heading',{name:'Your saved products.'})).toBeVisible();
-  await expect(page.getByText('Saved products')).toBeVisible();
+  await expect(page.getByText('Saved products',{exact:true})).toBeVisible();
   await expect(page.getByText('INR 90')).toBeVisible();
   await expect(page.getByText('PENDING')).toBeVisible();
 });
@@ -54,7 +54,7 @@ test('product detail compares verified offers and displays price history', async
   await page.route('**/api/v1/products/listings/listing-1/history?*', route => route.fulfill({json:[{id:'obs-1',amount:'100',currency:'INR',shippingAmount:'10',observedAt:'2026-12-28T10:00:00.000Z'}]}));
   await page.goto('/products/product-1');
   await expect(page.getByRole('heading',{name:'Field Notebook'})).toBeVisible();
-  await expect(page.getByText('Verified Books')).toBeVisible();
+  await expect(page.getByRole('cell',{name:'Verified Books'})).toBeVisible();
   await expect(page.getByText('₹110.00')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Price history'})).toBeVisible();
 });
