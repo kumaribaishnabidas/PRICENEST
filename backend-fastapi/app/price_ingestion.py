@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
-from app.models import AlertNotification, PriceAlert, PriceIngestionAudit, PriceObservation, ProductVariant, Retailer, RetailerListing
+from app.models import AlertNotification, PriceAlert, PriceIngestionAudit, PriceObservation, Retailer, RetailerListing
 from app.settings import settings
 
 router = APIRouter(prefix="/api/v1/integrations/price-observations", tags=["price-ingestion"])
