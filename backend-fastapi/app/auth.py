@@ -32,7 +32,7 @@ async def _issue_tokens(session: AsyncSession, user: User) -> dict:
     refresh = _encode({"sub": user.id, "sid": session_id, "type": "refresh"}, settings.jwt_refresh_secret, timedelta(days=settings.refresh_token_days))
     session.add(RefreshSession(id=session_id, user_id=user.id, token_hash=_hash_token(refresh), expires_at=datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_days)))
     await session.commit()
-    return {"access_token": access, "refresh_token": refresh, "tokenType": "Bearer", "expiresIn": ACCESS_SECONDS}
+    return {"accessToken": access, "refreshToken": refresh, "tokenType": "Bearer", "expiresIn": ACCESS_SECONDS}
 
 def _decode_refresh(token: str) -> dict:
     try:
