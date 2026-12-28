@@ -1,5 +1,38 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { JwtAccessGuard, AuthenticatedRequest } from '../auth/jwt-access.guard';
 import { PrismaService } from '../prisma/prisma.service';
+
+class CreateProductDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  brand?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  category?: string;
+}
 
 @Controller('products')
 export class ProductsController {
@@ -58,6 +91,20 @@ export class ProductsController {
             },
           },
         },
+      },
+    });
+  }
+
+  @Post()
+  @UseGuards(JwtAccessGuard)
+  async create(@Body() body: CreateProductDto, @Req() req: AuthenticatedRequest) {
+    return this.prisma.product.create({
+      data: {
+        name: body.name.trim(),
+        brand: body.brand?.trim(),
+        description: body.description?.trim(),
+        category: body.category?.trim(),
+        status: 'NEEDS_REVIEW',
       },
     });
   }
