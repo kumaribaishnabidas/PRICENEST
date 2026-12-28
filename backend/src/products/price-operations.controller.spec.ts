@@ -7,11 +7,14 @@ describe('PriceOperationsController', () => {
     retailerListing: { findMany: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
     product: { findMany: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
     priceIngestionAudit: { groupBy: jest.fn(), findFirst: jest.fn() },
+    operationsReviewAudit: { create: jest.fn() },
+    $transaction: jest.fn(),
   };
   const controller = new PriceOperationsController(prisma as never);
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma));
     prisma.retailer.findUnique.mockResolvedValue({
       id: 'retailer-1',
       name: 'Retailer One',
@@ -86,6 +89,22 @@ describe('PriceOperationsController', () => {
       where: { id: 'listing-1', verificationStatus: 'PENDING' },
       data: expect.objectContaining({ verificationStatus: 'VERIFIED' }),
     }));
+    expect(prisma.operationsReviewAudit.create).toHaveBeenCalledWith({
+      data: {
+        entityType: 'RETAILER_LISTING',
+        entityId: 'listing-1',
+        previousStatus: 'PENDING',
+        newStatus: 'VERIFIED',
+      },
+    });
+  });
+
+  it('does not write an audit record when listing review is stale', async () => {
+    prisma.retailerListing.updateMany.mockResolvedValue({ count: 0 });
+    prisma.retailerListing.findUnique.mockResolvedValue({ id: 'listing-1' });
+    await expect(controller.reviewListing('listing-1', { status: 'REJECTED' }))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.operationsReviewAudit.create).not.toHaveBeenCalled();
   });
 
   it('rejects a listing that is no longer pending verification', async () => {
@@ -166,6 +185,22 @@ describe('PriceOperationsController', () => {
       where: { id: 'product-1', status: 'NEEDS_REVIEW' },
       data: { status: 'ACTIVE' },
     });
+    expect(prisma.operationsReviewAudit.create).toHaveBeenCalledWith({
+      data: {
+        entityType: 'PRODUCT',
+        entityId: 'product-1',
+        previousStatus: 'NEEDS_REVIEW',
+        newStatus: 'ACTIVE',
+      },
+    });
+  });
+
+  it('does not write an audit record when product review is stale', async () => {
+    prisma.product.updateMany.mockResolvedValue({ count: 0 });
+    prisma.product.findUnique.mockResolvedValue({ id: 'product-1' });
+    await expect(controller.reviewProduct('product-1', { status: 'INACTIVE' }))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.operationsReviewAudit.create).not.toHaveBeenCalled();
   });
 
   it('rejects a product that is no longer awaiting review', async () => {
