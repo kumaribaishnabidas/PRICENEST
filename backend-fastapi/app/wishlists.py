@@ -11,7 +11,7 @@ from app.database import get_session
 from app.models import Product, ProductVariant, User, Wishlist, WishlistItem
 from app.settings import settings
 
-router = APIRouter(prefix="/api/v1/wishlists", tags=["wishlists"])
+router = APIRouter(prefix="/api/v1/products/me/wishlists", tags=["wishlists"])
 
 
 class WishlistCreate(BaseModel):
@@ -106,7 +106,7 @@ async def add_wishlist_item(
         WishlistItem.wishlist_id == wishlist_id, WishlistItem.variant_id == variant_id,
     ))
     if existing is not None:
-        return {"id": existing.id, "wishlistId": wishlist_id, "variantId": variant_id, "alreadyPresent": True}
+        raise HTTPException(status_code=409, detail="This variant is already in the wishlist.")
     item = WishlistItem(id=str(uuid4()), wishlist_id=wishlist_id, variant_id=variant_id)
     session.add(item)
     try:
@@ -123,20 +123,20 @@ async def add_wishlist_item(
     return {"id": item.id, "wishlistId": wishlist_id, "variantId": variant_id, "addedAt": item.added_at, "alreadyPresent": False}
 
 
-@router.delete("/{wishlist_id}/items/{variant_id}")
+@router.delete("/{wishlist_id}/items/{item_id}")
 async def remove_wishlist_item(
     wishlist_id: str,
-    variant_id: str,
+    item_id: str,
     authorization: str | None = Header(default=None),
     session: AsyncSession = Depends(get_session),
 ):
     user_id = await _authenticated_user_id(authorization, session)
     await _owned_wishlist(wishlist_id, user_id, session)
     item = await session.scalar(select(WishlistItem).where(
-        WishlistItem.wishlist_id == wishlist_id, WishlistItem.variant_id == variant_id,
+        WishlistItem.wishlist_id == wishlist_id, WishlistItem.id == item_id,
     ))
     if item is None:
         raise HTTPException(status_code=404, detail="Wishlist item was not found.")
     await session.delete(item)
     await session.commit()
-    return {"success": True}
+    return {"deleted": True}
