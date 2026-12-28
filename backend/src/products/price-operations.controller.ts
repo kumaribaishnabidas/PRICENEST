@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Query, Req, UseGuards } from '@nestjs/common';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { PriceOperationsGuard } from './price-operations.guard';
@@ -190,11 +190,15 @@ export class PriceOperationsController {
 
   @Get('review-audits')
   async reviewAudits(
+    @Req() request: OperationsAuthenticatedRequest,
     @Query('entityType') entityTypeValue?: string,
     @Query('entityId') entityId?: string,
     @Query('limit') limitValue?: string,
     @Query('cursor') cursor?: string,
   ) {
+    if (request.operationsActor && request.operationsActor.role !== 'ADMIN') {
+      throw new ForbiddenException('Only operations administrators can read the review audit trail.');
+    }
     const limit = limitValue === undefined ? 50 : Number(limitValue);
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
       throw new BadRequestException('limit must be an integer between 1 and 100.');
