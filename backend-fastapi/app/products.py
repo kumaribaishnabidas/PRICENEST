@@ -49,10 +49,21 @@ async def search_products(
     listing_ids = [item.id for item in listings]
     observations = []
     if listing_ids:
+        latest_observation_ids = (
+            select(
+                PriceObservation.id.label("id"),
+                func.row_number().over(
+                    partition_by=PriceObservation.listing_id,
+                    order_by=(PriceObservation.observed_at.desc(), PriceObservation.collected_at.desc()),
+                ).label("position"),
+            )
+            .where(PriceObservation.listing_id.in_(listing_ids))
+            .subquery()
+        )
         observations = (await session.scalars(
             select(PriceObservation)
-            .where(PriceObservation.listing_id.in_(listing_ids))
-            .order_by(PriceObservation.observed_at.desc(), PriceObservation.collected_at.desc())
+            .join(latest_observation_ids, PriceObservation.id == latest_observation_ids.c.id)
+            .where(latest_observation_ids.c.position == 1)
         )).all()
 
     retailers = {}
