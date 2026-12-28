@@ -55,7 +55,7 @@ export class PriceIngestionController {
   ) {
     const listing = await this.prisma.retailerListing.findUnique({
       where: { id: listingId },
-      select: { id: true, currency: true },
+      select: { id: true, currency: true, productVariantId: true },
     });
     if (!listing) throw new NotFoundException('Retailer listing was not found.');
 
