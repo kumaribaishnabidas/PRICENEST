@@ -53,3 +53,15 @@ The dedicated operations credential can review listings:
 - `PATCH /api/v1/integrations/operations/listings/:listingId/review` accepts `{ "status": "VERIFIED" }` or `{ "status": "REJECTED" }`.
 
 Price ingestion is accepted only for verified listings. A listing can be reviewed once; stale or repeated decisions return `409 Conflict`. Verification confirms that the listing-to-variant association was reviewed operationally; it does not independently guarantee that every future retailer price observation is accurate.
+
+
+## Product duplicate-candidate review
+
+Operators can inspect possible duplicate catalogue records before approving a submission:
+
+- `GET /api/v1/integrations/operations/products/:productId/match-candidates?limit=100`
+- The limit must be an integer between 1 and 250.
+- The response includes a score and explicit evidence for each candidate. Exact GTIN matches score 100; exact MPN plus brand matches score 90; normalized product name plus brand matches score 75, or 80 when category also matches.
+- Candidates are suggestions for human review only. The endpoint never merges products, moves variants, or changes publication status.
+- Name-only matches are intentionally excluded to reduce false positives. The initial implementation uses deterministic exact normalized comparisons, not fuzzy or AI matching.
+- Candidate retrieval is bounded to the most recently created active or pending products within the requested limit. A candidate outside that window will not be considered.
