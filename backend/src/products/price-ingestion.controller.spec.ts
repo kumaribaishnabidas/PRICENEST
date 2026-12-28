@@ -6,10 +6,12 @@ describe('PriceIngestionController', () => {
     priceObservation: { create: jest.fn() },
     priceAlert: { findMany: jest.fn(), updateMany: jest.fn() },
     alertNotification: { createMany: jest.fn() },
+    priceIngestionAudit: { create: jest.fn() },
   };
   const prisma = {
     retailerListing: { findUnique: jest.fn() },
     priceObservation: { findFirst: jest.fn() },
+    priceIngestionAudit: { create: jest.fn() },
     $transaction: jest.fn(),
   };
   const controller = new PriceIngestionController(prisma as never);
@@ -31,11 +33,14 @@ describe('PriceIngestionController', () => {
     ]);
     tx.priceAlert.updateMany.mockResolvedValue({ count: 2 });
     tx.alertNotification.createMany.mockResolvedValue({ count: 2 });
+    tx.priceIngestionAudit.create.mockResolvedValue({ id: 'audit-1' });
+    prisma.priceIngestionAudit.create.mockResolvedValue({ id: 'audit-duplicate-1' });
   });
 
   it('stores the observation and triggers matching alerts in one transaction', async () => {
     prisma.retailerListing.findUnique.mockResolvedValue({
       id: 'listing-1',
+      retailerId: 'retailer-1',
       currency: 'INR',
       productVariantId: 'variant-1',
     });
@@ -49,6 +54,14 @@ describe('PriceIngestionController', () => {
         amount: 450,
         currency: 'INR',
       }),
+    });
+    expect(tx.priceIngestionAudit.create).toHaveBeenCalledWith({
+      data: {
+        retailerId: 'retailer-1',
+        listingId: 'listing-1',
+        externalObservationId: undefined,
+        outcome: 'ACCEPTED',
+      },
     });
     expect(tx.priceAlert.findMany).toHaveBeenCalledWith({
       where: {
@@ -115,6 +128,14 @@ describe('PriceIngestionController', () => {
       notificationsQueued: 0,
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.priceIngestionAudit.create).toHaveBeenCalledWith({
+      data: {
+        retailerId: 'retailer-1',
+        listingId: 'listing-1',
+        externalObservationId: 'provider-event-001',
+        outcome: 'DUPLICATE',
+      },
+    });
   });
 
   it('persists the provider observation ID for a new observation', async () => {
