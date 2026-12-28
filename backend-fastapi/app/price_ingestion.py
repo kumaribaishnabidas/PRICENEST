@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
-from app.models import PriceIngestionAudit, PriceObservation, Retailer, RetailerListing
+from app.models import AlertNotification, PriceAlert, PriceIngestionAudit, PriceObservation, ProductVariant, Retailer, RetailerListing
 from app.settings import settings
 
 router = APIRouter(prefix="/api/v1/integrations/price-observations", tags=["price-ingestion"])
@@ -143,6 +143,28 @@ async def create_price_observation(
         id=str(uuid4()), retailer_id=retailer.id, listing_id=listing.id,
         external_observation_id=body.external_observation_id, outcome="ACCEPTED",
     ))
+    # Evaluate matching active alerts in the same transaction as the observation.
+    # Shipping is included only when the retailer supplied a known shipping amount.
+    delivered_total = body.amount + (body.shipping_amount or Decimal("0"))
+    variant_id = listing.product_variant_id
+    matching_alerts = (await session.scalars(
+        select(PriceAlert).where(
+            PriceAlert.product_variant_id == variant_id,
+            PriceAlert.currency == body.currency,
+            PriceAlert.status == "ACTIVE",
+            PriceAlert.target_amount >= delivered_total,
+        ).with_for_update()
+    )).all()
+    notifications_queued = 0
+    for alert in matching_alerts:
+        alert.status = "TRIGGERED"
+        session.add(AlertNotification(
+            id=str(uuid4()), user_id=alert.user_id, price_alert_id=alert.id,
+            status="PENDING", attempts=0, next_attempt_at=now,
+        ))
+        notifications_queued += 1
+    alerts_triggered = len(matching_alerts)
+
     try:
         await session.commit()
     except IntegrityError:
