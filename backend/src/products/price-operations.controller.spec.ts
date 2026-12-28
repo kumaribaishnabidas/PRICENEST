@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { PriceOperationsController } from './price-operations.controller';
 
 describe('PriceOperationsController', () => {
@@ -75,6 +75,11 @@ describe('PriceOperationsController', () => {
       where: { status: 'NEEDS_REVIEW' },
       take: 50,
     }));
+  });
+
+  it('rejects an invalid pending-review limit as a bad request', async () => {
+    await expect(controller.pendingProducts('101')).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.product.findMany).not.toHaveBeenCalled();
   });
 
   it('publishes a product only when it is awaiting review', async () => {
