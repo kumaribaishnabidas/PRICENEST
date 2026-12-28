@@ -95,6 +95,29 @@ export class ProductsController {
     });
   }
 
+  @Get('listings/:listingId/history')
+  async priceHistory(
+    @Param('listingId') listingId: string,
+    @Query('limit') limit?: string,
+  ) {
+    const take = Math.min(Math.max(Number(limit) || 30, 1), 100);
+    return this.prisma.priceObservation.findMany({
+      where: { listingId },
+      orderBy: { observedAt: 'desc' },
+      take,
+      select: {
+        id: true,
+        amount: true,
+        currency: true,
+        availability: true,
+        sourceLabel: true,
+        observedAt: true,
+        collectedAt: true,
+        shippingAmount: true,
+      },
+    });
+  }
+
   @Post()
   @UseGuards(JwtAccessGuard)
   async create(@Body() body: CreateProductDto, @Req() req: AuthenticatedRequest) {
