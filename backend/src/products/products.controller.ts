@@ -21,8 +21,7 @@ class CreateProductVariantDto {
 
   @IsOptional()
   @IsString()
-  @MinLength(8)
-  @MaxLength(14)
+  @Matches(/^\\d{8,14}$/)
   gtin?: string;
 
   @IsOptional()
@@ -31,6 +30,7 @@ class CreateProductVariantDto {
   mpn?: string;
 
   @IsOptional()
+  @IsObject()
   attributes?: Record<string, unknown>;
 }
 
