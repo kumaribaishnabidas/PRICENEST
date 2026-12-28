@@ -33,6 +33,11 @@ enum NotificationDeliveryStatus {
   FAILED
 }
 
+enum PriceIngestionOutcome {
+  ACCEPTED
+  DUPLICATE
+}
+
 model User {
   id           String        @id @default(cuid())
   email        String        @unique
@@ -53,6 +58,7 @@ model Retailer {
   status      RetailerStatus  @default(ACTIVE)
   createdAt   DateTime        @default(now())
   listings    RetailerListing[]
+  ingestionAudits PriceIngestionAudit[]
 }
 
 model Product {
@@ -92,6 +98,7 @@ model RetailerListing {
   retailer         Retailer         @relation(fields: [retailerId], references: [id], onDelete: Restrict)
   variant          ProductVariant   @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
   observations     PriceObservation[]
+  ingestionAudits  PriceIngestionAudit[]
 
   @@unique([retailerId, externalId])
   @@index([productVariantId])
@@ -112,6 +119,21 @@ model PriceObservation {
 
   @@unique([listingId, externalObservationId])
   @@index([listingId, observedAt])
+}
+
+
+model PriceIngestionAudit {
+  id                   String               @id @default(cuid())
+  retailerId           String
+  listingId            String
+  externalObservationId String?
+  outcome              PriceIngestionOutcome
+  createdAt            DateTime             @default(now())
+  retailer             Retailer             @relation(fields: [retailerId], references: [id], onDelete: Restrict)
+  listing              RetailerListing      @relation(fields: [listingId], references: [id], onDelete: Restrict)
+
+  @@index([retailerId, createdAt])
+  @@index([listingId, createdAt])
 }
 
 model Wishlist {
