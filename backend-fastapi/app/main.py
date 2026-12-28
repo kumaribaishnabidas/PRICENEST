@@ -5,6 +5,7 @@ from app.settings import settings
 from app.auth import router as auth_router
 from app.products import router as products_router
 from app.price_ingestion import router as price_ingestion_router
+from app.wishlists import router as wishlists_router
 
 app = FastAPI(
     title="PRICENEST API",
@@ -30,3 +31,4 @@ async def health() -> dict[str, str]:
 app.include_router(auth_router)
 app.include_router(products_router)
 app.include_router(price_ingestion_router)
+app.include_router(wishlists_router)
