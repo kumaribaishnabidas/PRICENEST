@@ -91,6 +91,99 @@ class CreatePriceAlertDto {
 export class ProductsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @Get('me/wishlists')
+  @UseGuards(JwtAccessGuard)
+  async listWishlists(@Req() request: AuthenticatedRequest) {
+    return this.prisma.wishlist.findMany({
+      where: { userId: request.user.id },
+      orderBy: { createdAt: 'desc' },
+      include: { items: { orderBy: { addedAt: 'desc' } } },
+    });
+  }
+
+  @Post('me/wishlists')
+  @UseGuards(JwtAccessGuard)
+  async createWishlist(@Req() request: AuthenticatedRequest, @Body() body: CreateWishlistDto) {
+    return this.prisma.wishlist.create({
+      data: { userId: request.user.id, name: body.name.trim() },
+    });
+  }
+
+  @Post('me/wishlists/:wishlistId/items')
+  @UseGuards(JwtAccessGuard)
+  async addWishlistItem(
+    @Req() request: AuthenticatedRequest,
+    @Param('wishlistId') wishlistId: string,
+    @Body() body: AddWishlistItemDto,
+  ) {
+    const wishlist = await this.prisma.wishlist.findFirst({
+      where: { id: wishlistId, userId: request.user.id },
+      select: { id: true },
+    });
+    if (!wishlist) throw new NotFoundException('Wishlist was not found.');
+    const variant = await this.prisma.productVariant.findFirst({
+      where: { id: body.variantId, product: { status: 'ACTIVE' } },
+      select: { id: true },
+    });
+    if (!variant) throw new NotFoundException('Active product variant was not found.');
+    try {
+      return await this.prisma.wishlistItem.create({
+        data: { wishlistId, variantId: variant.id },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('This variant is already in the wishlist.');
+      }
+      throw error;
+    }
+  }
+
+  @Delete('me/wishlists/:wishlistId/items/:itemId')
+  @UseGuards(JwtAccessGuard)
+  async removeWishlistItem(
+    @Req() request: AuthenticatedRequest,
+    @Param('wishlistId') wishlistId: string,
+    @Param('itemId') itemId: string,
+  ) {
+    const item = await this.prisma.wishlistItem.findFirst({
+      where: { id: itemId, wishlistId, wishlist: { userId: request.user.id } },
+      select: { id: true },
+    });
+    if (!item) throw new NotFoundException('Wishlist item was not found.');
+    await this.prisma.wishlistItem.delete({ where: { id: item.id } });
+    return { deleted: true };
+  }
+
+  @Get('me/price-alerts')
+  @UseGuards(JwtAccessGuard)
+  async listPriceAlerts(@Req() request: AuthenticatedRequest) {
+    return this.prisma.priceAlert.findMany({
+      where: { userId: request.user.id },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  @Post('me/price-alerts')
+  @UseGuards(JwtAccessGuard)
+  async createPriceAlert(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: CreatePriceAlertDto,
+  ) {
+    const variant = await this.prisma.productVariant.findFirst({
+      where: { id: body.productVariantId, product: { status: 'ACTIVE' } },
+      select: { id: true },
+    });
+    if (!variant) throw new NotFoundException('Active product variant was not found.');
+    return this.prisma.priceAlert.create({
+      data: {
+        userId: request.user.id,
+        productVariantId: variant.id,
+        targetAmount: body.targetAmount,
+        currency: body.currency,
+      },
+    });
+  }
+
   @Get()
   async search(
     @Query('q') query?: string,
