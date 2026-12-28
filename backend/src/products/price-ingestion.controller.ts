@@ -8,6 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { IsDateString, IsNumber, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PriceIngestionGuard } from './price-ingestion.guard';
 
@@ -37,6 +38,12 @@ class CreatePriceObservationDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   shippingAmount?: number;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  externalObservationId?: string;
 }
 
 /**
@@ -68,7 +75,18 @@ export class PriceIngestionController {
       throw new BadRequestException('Observation time cannot be in the future.');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    if (body.externalObservationId) {
+      const existing = await this.prisma.priceObservation.findFirst({
+        where: {
+          listingId: listing.id,
+          externalObservationId: body.externalObservationId,
+        },
+      });
+      if (existing) return { observation: existing, duplicate: true, alertsTriggered: 0, notificationsQueued: 0 };
+    }
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
       const observation = await tx.priceObservation.create({
         data: {
           listingId: listing.id,
@@ -78,6 +96,7 @@ export class PriceIngestionController {
           sourceLabel: body.sourceLabel.trim(),
           observedAt,
           ...(body.shippingAmount !== undefined ? { shippingAmount: body.shippingAmount } : {}),
+          ...(body.externalObservationId ? { externalObservationId: body.externalObservationId } : {}),
         },
       });
 
@@ -112,7 +131,26 @@ export class PriceIngestionController {
         observation,
         alertsTriggered: matchingAlerts.length,
         notificationsQueued: matchingAlerts.length,
+        duplicate: false,
       };
-    });
+      });
+    } catch (error) {
+      if (
+        body.externalObservationId &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const existing = await this.prisma.priceObservation.findFirst({
+          where: {
+            listingId: listing.id,
+            externalObservationId: body.externalObservationId,
+          },
+        });
+        if (existing) {
+          return { observation: existing, duplicate: true, alertsTriggered: 0, notificationsQueued: 0 };
+        }
+      }
+      throw error;
+    }
   }
 }
