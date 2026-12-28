@@ -2,6 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, NotFound
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { PriceOperationsGuard } from './price-operations.guard';
+import { findProductMatchCandidates } from './product-matching';
 
 class ReviewListingDto {
   @IsString()
@@ -83,6 +84,51 @@ export class PriceOperationsController {
         },
       },
     });
+  }
+
+  @Get('products/:productId/match-candidates')
+  async productMatchCandidates(
+    @Param('productId') productId: string,
+    @Query('limit') limitValue?: string,
+  ) {
+    const limit = limitValue === undefined ? 100 : Number(limitValue);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 250) {
+      throw new BadRequestException('limit must be an integer between 1 and 250.');
+    }
+
+    const source = await this.prisma.product.findUnique({
+      where: { id: productId },
+      select: {
+        id: true,
+        name: true,
+        brand: true,
+        category: true,
+        variants: { select: { gtin: true, mpn: true } },
+      },
+    });
+    if (!source) throw new NotFoundException('Product was not found.');
+
+    const candidates = await this.prisma.product.findMany({
+      where: {
+        id: { not: productId },
+        status: { in: ['ACTIVE', 'NEEDS_REVIEW'] },
+      },
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        name: true,
+        brand: true,
+        category: true,
+        variants: { select: { gtin: true, mpn: true } },
+      },
+    });
+
+    return {
+      sourceProductId: productId,
+      automaticMerge: false,
+      candidates: findProductMatchCandidates(source, candidates),
+    };
   }
 
   @Patch('products/:productId/review')
