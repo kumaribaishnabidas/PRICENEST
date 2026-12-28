@@ -2,6 +2,7 @@ import {
   Body,
   ConflictException,
   Controller,
+  Delete,
   Get,
   NotFoundException,
   Param,
@@ -11,7 +12,8 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IsObject, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
-import { JwtAccessGuard } from '../auth/jwt-access.guard';
+import { AuthenticatedRequest, JwtAccessGuard } from '../auth/jwt-access.guard';
+import { Req } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 class CreateProductVariantDto {
@@ -55,6 +57,34 @@ class CreateProductDto {
   @IsString()
   @MaxLength(100)
   category?: string;
+}
+
+class CreateWishlistDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name!: string;
+}
+
+class AddWishlistItemDto {
+  @IsString()
+  @MinLength(1)
+  variantId!: string;
+}
+
+class CreatePriceAlertDto {
+  @IsString()
+  @MinLength(1)
+  productVariantId!: string;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(9999999999.99)
+  targetAmount!: number;
+
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency!: string;
 }
 
 @Controller('products')
