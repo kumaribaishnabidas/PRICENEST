@@ -93,6 +93,7 @@ describe('PriceOperationsController', () => {
       data: {
         entityType: 'RETAILER_LISTING',
         entityId: 'listing-1',
+        actorUserId: null,
         previousStatus: 'PENDING',
         newStatus: 'VERIFIED',
       },
@@ -260,6 +261,7 @@ describe('PriceOperationsController', () => {
       data: {
         entityType: 'PRODUCT',
         entityId: 'product-1',
+        actorUserId: null,
         previousStatus: 'NEEDS_REVIEW',
         newStatus: 'ACTIVE',
       },
