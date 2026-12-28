@@ -185,6 +185,7 @@ export class PriceOperationsController {
     @Query('entityType') entityTypeValue?: string,
     @Query('entityId') entityId?: string,
     @Query('limit') limitValue?: string,
+    @Query('cursor') cursor?: string,
   ) {
     const limit = limitValue === undefined ? 50 : Number(limitValue);
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
@@ -196,12 +197,30 @@ export class PriceOperationsController {
     if (entityId !== undefined && (entityId.trim().length === 0 || entityId.length > 128)) {
       throw new BadRequestException('entityId must contain between 1 and 128 characters.');
     }
+    if (cursor !== undefined && (cursor.trim().length === 0 || cursor.length > 128)) {
+      throw new BadRequestException('cursor must contain between 1 and 128 characters.');
+    }
+    const cursorRecord = cursor
+      ? await this.prisma.operationsReviewAudit.findUnique({
+          where: { id: cursor },
+          select: { id: true, createdAt: true },
+        })
+      : null;
+    if (cursor && !cursorRecord) {
+      throw new BadRequestException('cursor does not identify an existing review audit record.');
+    }
     return this.prisma.operationsReviewAudit.findMany({
       where: {
         ...(entityTypeValue ? { entityType: entityTypeValue } : {}),
         ...(entityId ? { entityId } : {}),
+        ...(cursorRecord ? {
+          OR: [
+            { createdAt: { lt: cursorRecord.createdAt } },
+            { createdAt: cursorRecord.createdAt, id: { lt: cursorRecord.id } },
+          ],
+        } : {}),
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
       select: {
         id: true,
