@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from sqlalchemy import DateTime, ForeignKey, String, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -70,11 +71,11 @@ class PriceObservation(Base):
     __tablename__ = "PriceObservation"
     id: Mapped[str] = mapped_column(String, primary_key=True)
     listing_id: Mapped[str] = mapped_column("listingId", ForeignKey("RetailerListing.id", ondelete="CASCADE"))
-    amount: Mapped[float] = mapped_column(Numeric(12, 2))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     currency: Mapped[str] = mapped_column(String)
     availability: Mapped[str | None] = mapped_column(String, nullable=True)
     source_label: Mapped[str] = mapped_column("sourceLabel", String)
     observed_at: Mapped[datetime] = mapped_column("observedAt", DateTime(timezone=True))
     collected_at: Mapped[datetime] = mapped_column("collectedAt", DateTime(timezone=True), server_default=func.now())
-    shipping_amount: Mapped[float | None] = mapped_column("shippingAmount", Numeric(12, 2), nullable=True)
+    shipping_amount: Mapped[Decimal | None] = mapped_column("shippingAmount", Numeric(12, 2), nullable=True)
     external_observation_id: Mapped[str | None] = mapped_column("externalObservationId", String, nullable=True)
