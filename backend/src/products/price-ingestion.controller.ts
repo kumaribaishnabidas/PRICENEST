@@ -1,0 +1,83 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  NotFoundException,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { IsDateString, IsNumber, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import { PrismaService } from '../prisma/prisma.service';
+import { PriceIngestionGuard } from './price-ingestion.guard';
+
+class CreatePriceObservationDto {
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  amount!: number;
+
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  availability?: string;
+
+  @IsString()
+  @Min(1)
+  @MaxLength(120)
+  sourceLabel!: string;
+
+  @IsDateString()
+  observedAt!: string;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  shippingAmount?: number;
+}
+
+/**
+ * Provider-only ingestion endpoint. Configure a high-entropy
+ * PRICE_INGESTION_API_KEY before enabling this route.
+ */
+@Controller('integrations/price-observations')
+@UseGuards(PriceIngestionGuard)
+export class PriceIngestionController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Post(':listingId')
+  async create(
+    @Param('listingId') listingId: string,
+    @Body() body: CreatePriceObservationDto,
+  ) {
+    const listing = await this.prisma.retailerListing.findUnique({
+      where: { id: listingId },
+      select: { id: true, currency: true },
+    });
+    if (!listing) throw new NotFoundException('Retailer listing was not found.');
+
+    if (body.currency !== listing.currency) {
+      throw new BadRequestException('Observation currency must match the retailer listing currency.');
+    }
+
+    const observedAt = new Date(body.observedAt);
+    if (observedAt.getTime() > Date.now()) {
+      throw new BadRequestException('Observation time cannot be in the future.');
+    }
+
+    return this.prisma.priceObservation.create({
+      data: {
+        listingId: listing.id,
+        amount: body.amount,
+        currency: body.currency,
+        availability: body.availability?.trim(),
+        sourceLabel: body.sourceLabel.trim(),
+        observedAt,
+        ...(body.shippingAmount !== undefined ? { shippingAmount: body.shippingAmount } : {}),
+      },
+    });
+  }
+}
