@@ -1,6 +1,9 @@
 import type { NextConfig } from 'next';
+const isProduction = process.env.NODE_ENV === 'production';
 const apiOrigin = process.env.NEXT_PUBLIC_API_BASE_URL ? new URL(process.env.NEXT_PUBLIC_API_BASE_URL).origin : "'self'";
-const policy = ["default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'", "form-action 'self'", "script-src 'self' 'unsafe-inline' 'unsafe-eval'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:", `connect-src 'self' ${apiOrigin} http://localhost:* ws://localhost:*`].join('; ');
+const scriptSources = `'self' 'unsafe-inline'${isProduction ? '' : " 'unsafe-eval'"}`;
+const connectSources = ["'self'", apiOrigin, ...(!isProduction ? ['http://localhost:*', 'ws://localhost:*'] : [])].join(' ');
+const policy = ["default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'", "form-action 'self'", `script-src ${scriptSources}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:", `connect-src ${connectSources}`].join('; ');
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
@@ -11,7 +14,7 @@ const nextConfig: NextConfig = {
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
       { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
-      ...(process.env.NODE_ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }] : []),
+      ...(isProduction ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }] : []),
     ];
     return [{ source: '/:path*', headers: security }];
   },
