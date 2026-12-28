@@ -1,45 +1,70 @@
 # Delivery roadmap
 
-## Sprint 0 — Repository foundation
-- [x] Establish repository documentation and project conventions
-- [x] Add NestJS API starter and health endpoint
-- [x] Add PostgreSQL and Redis local services
-- [x] Add initial Prisma catalog and pricing schema
-- [ ] Add package lockfile and verify clean installation
-- [ ] Add automated build and test checks
+This roadmap reflects the implementation currently present in the repository. A completed item means code and automated verification exist; it does not imply live retailer coverage or a production deployment.
 
-## Sprint 1 — Identity and user preferences
-- Authentication with refresh-token rotation
-- User profile, locale, currency, and notification preferences
-- Authorization and account-security tests
+## Foundation and delivery
 
-## Sprint 2 — Product catalog
-- Canonical products, variants, categories, and retailer records
-- Product search and filtering
-- Product identity rules based on GTIN/EAN/UPC, MPN, model, and variant attributes
+- [x] Public repository, architecture notes, engineering standards, and environment templates
+- [x] NestJS modular-monolith API with PostgreSQL/Prisma and Redis local services
+- [x] FastAPI migration service using Python 3.12, Pydantic v2, SQLAlchemy 2, and Alembic
+- [x] Docker-based local dependencies and GitHub Actions for backend, FastAPI/PostgreSQL integration, and secret scanning
+- [x] Next.js web client, responsive catalogue/account pages, metadata, FAQ, and legal-draft pages
+- [ ] Add and verify lockfiles for every independently installable application
+- [ ] Complete clean-clone build and end-to-end verification on a supported local environment
 
-## Sprint 3 — Price collection
-- Provider adapter interface and first approved data source
-- Store append-only price observations with currency, source, availability, and timestamps
-- Clearly label demo fixtures; never present them as live offers
+## Identity and catalogue
 
-## Sprint 4 — Comparison and history
-- Compare only equivalent variants
-- Price history and freshness indicators
-- Shipping and other cost components where the source provides them
+- [x] Registration, login, access/refresh tokens, refresh rotation, and persisted refresh-session revocation
+- [x] Canonical products, product variants, retailers, retailer listings, and GTIN validation in NestJS
+- [x] Public catalogue search, product detail, and verified-listing filters
+- [x] Python catalogue, product detail, exact-variant comparison, and listing-history endpoints
+- [ ] Expand ownership and authorization tests for all wishlist, alert, and account operations
+- [ ] Move browser authentication to Secure, HttpOnly, SameSite cookies with a documented CSRF strategy before production
 
-## Sprint 5 — Wishlists and alerts
-- Saved products and target-price alerts
-- Background evaluation with BullMQ
-- Notification delivery with retry and deduplication
+## Price collection and comparison
 
-## Sprint 6 — Recommendations and clients
-- Explainable recommendations based on user-selected criteria
-- Next.js web application and Expo mobile application
-- Analytics, security review, observability, backups, and deployment
+- [x] Append-only price observations with source, currency, timestamp, availability, and freshness metadata
+- [x] Retailer-scoped high-entropy ingestion keys, previous-key overlap, timing-safe comparison, and optional legacy-key gate
+- [x] Idempotent ingestion and audit outcomes
+- [x] Exact-variant comparison, currency separation, latest observation per listing, known shipping totals, and freshness flags
+- [x] Price-history endpoint and web trend summaries
+- [x] Product and listing moderation, retailer health, matching candidates, and operator audit in NestJS
+- [ ] Add the first approved live retailer/affiliate feed and document its permission, attribution, and refresh terms
+- [ ] Port moderation and product matching operations to FastAPI and verify parity before retiring NestJS
+
+## Wishlists, alerts, and notifications
+
+- [x] Wishlist and price-alert APIs in NestJS
+- [x] Account workspace with wishlist, alert controls, and notification delivery status
+- [x] Python alert evaluation after accepted ingestion, transactional durable outbox creation, and duplicate protection
+- [x] Python notification worker with PostgreSQL SKIP LOCKED claiming, lease recovery, idempotent webhook delivery, and bounded retries
+- [ ] Port wishlist and full alert-management routes to FastAPI
+- [ ] Add production notification provider integration and verify delivery, bounce/failure handling, and user preferences
+
+## Web and mobile clients
+
+- [x] Next.js catalogue search, product detail, exact-variant offers, price history, wishlist, and account workspace
+- [x] Responsive baseline, command palette, keyboard shortcuts, and explicit loading/error/empty states
+- [ ] Switch the web client to FastAPI only after parity and contract tests pass
+- [ ] Add Expo React Native mobile application and verify Android/iOS builds
+- [ ] Complete accessibility, browser/device, and end-to-end regression testing
+
+## Production readiness
+
+- [x] Baseline security headers, exact CORS allowlist, API rate limiting, retailer credential controls, and secret scanning
+- [x] PostgreSQL 16 CI integration tests for mapped SQLAlchemy models, ingestion, alert triggering, and notification outbox persistence
+- [ ] Validate Alembic migrations against a restored Prisma-compatible schema; do not run against production as a test
+- [ ] Use Redis-backed shared rate limits and production-grade secret/key management
+- [ ] Configure HTTPS, trusted proxy settings, observability, alerting, backups, and a tested restore procedure
+- [ ] Verify approved price data sources, attribution, coverage, freshness, and retailer terms
+- [ ] Complete legal review, privacy/support contact details, accessibility and performance audits
+- [ ] Deploy web, API, worker, and database to selected providers; verify health checks and rollback
+- [ ] Run a documented production smoke test before public launch
 
 ## Acceptance principles
-- Every offer identifies its source and observation time.
-- Different variants are not silently treated as equivalent.
-- Price observations are append-only.
-- No unverified price or availability is described as current.
+
+- Offers identify their retailer/source and observation time.
+- Different variants are never silently treated as equivalent.
+- Price observations are append-only and duplicate ingestion is idempotent.
+- Unknown shipping, stock, or price data is never invented.
+- Seeded/demo data is always labelled and never presented as live retailer pricing.
