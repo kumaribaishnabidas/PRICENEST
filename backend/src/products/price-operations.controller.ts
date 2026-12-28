@@ -196,7 +196,7 @@ export class PriceOperationsController {
     @Query('limit') limitValue?: string,
     @Query('cursor') cursor?: string,
   ) {
-    if (request.operationsActor && request.operationsActor.role !== 'ADMIN') {
+    if (!request.operationsActor || request.operationsActor.role !== 'ADMIN') {
       throw new ForbiddenException('Only operations administrators can read the review audit trail.');
     }
     const limit = limitValue === undefined ? 50 : Number(limitValue);
