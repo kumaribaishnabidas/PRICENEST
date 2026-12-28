@@ -2,7 +2,6 @@ import asyncio
 import logging
 import os
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
 
 import httpx
 from sqlalchemy import select
