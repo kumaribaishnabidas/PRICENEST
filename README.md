@@ -10,11 +10,12 @@ This repository is being established as a modular TypeScript application. The in
 
 - **Web:** Next.js + TypeScript
 - **Mobile:** React Native + Expo
-- **Backend:** NestJS + TypeScript (modular monolith)
-- **Database:** PostgreSQL + Prisma
-- **Background work:** Redis + BullMQ
+- **Backend target:** Python 3.12 + FastAPI + Pydantic v2 (modular monolith)
+- **Database:** PostgreSQL 16 + SQLAlchemy 2 + Alembic
+- **Background work:** Redis-backed Python workers
+- **Authentication:** JWT + Argon2
 - **API:** REST under `/api/v1`, documented with OpenAPI
-- **Testing:** Jest, Supertest, Playwright
+- **Testing:** Pytest, frontend tests, TypeScript checks, and Playwright
 - **Delivery:** Docker Compose and GitHub Actions
 
 The backend and background worker will remain separate processes within one codebase. Microservices are intentionally out of scope for the initial release.
@@ -30,14 +31,14 @@ The backend and background worker will remain separate processes within one code
 
 ## Local development
 
-Requirements: Node.js 20+, npm, and Docker Desktop.
+Requirements: Python 3.12, Node.js 20+, npm, and Docker Desktop.
 
 1. Copy `.env.example` to `.env` and adjust values if needed.
 2. Start local dependencies: `docker compose up -d`.
-3. Install backend dependencies: `cd backend && npm install`.
-4. Generate Prisma Client: `npx prisma generate`.
-5. Apply migrations when the initial migration is added: `npx prisma migrate dev`.
-6. Start the API: `npm run start:dev`.
+3. Install the FastAPI service: `cd backend-fastapi && pip install -e '.[dev]'`.
+4. Configure `backend-fastapi/.env` using `.env.example` and provide distinct JWT secrets.
+5. Start the API: `uvicorn app.main:app --reload --port 3001`.
+6. API health: `GET http://localhost:3001/api/v1/health`. Domain routes are being ported; use the legacy NestJS service for features not yet migrated.
 
 The initial health endpoint is `GET /api/v1/health`.
 
@@ -73,3 +74,8 @@ The web client now includes a working sign-in/registration flow, catalogue searc
 ## Web client
 
 See [web/README.md](web/README.md) for setup. Copy `web/.env.example` to `web/.env.local`, install dependencies in `web/`, and run `npm run dev`. The API must be running and its CORS allowlist must include `http://localhost:3000`.
+
+
+## Python backend migration
+
+See [Python backend migration plan](docs/python-backend-migration.md) for the migration sequence and feature-parity gates. The FastAPI CI workflow runs Python 3.12, Ruff, and Pytest independently. No production database migration or deployment has been performed.
