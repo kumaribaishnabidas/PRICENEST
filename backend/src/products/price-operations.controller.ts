@@ -154,6 +154,7 @@ export class PriceOperationsController {
   async reviewProduct(
     @Param('productId') productId: string,
     @Body() body: ReviewProductDto,
+    @Req() request?: OperationsAuthenticatedRequest,
   ) {
     const updated = await this.prisma.$transaction(async (tx) => {
       const result = await tx.product.updateMany({
