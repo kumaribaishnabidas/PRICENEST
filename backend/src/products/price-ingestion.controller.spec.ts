@@ -3,7 +3,7 @@ import { PriceIngestionController } from './price-ingestion.controller';
 
 describe('PriceIngestionController', () => {
   const tx = {
-    priceObservation: { create: jest.fn() },
+    priceObservation: { create: jest.fn(), findFirst: jest.fn() },
     priceAlert: { findMany: jest.fn(), updateMany: jest.fn() },
     alertNotification: { createMany: jest.fn() },
   };
@@ -23,6 +23,7 @@ describe('PriceIngestionController', () => {
     jest.clearAllMocks();
     prisma.$transaction.mockImplementation(async (callback: (client: typeof tx) => unknown) => callback(tx));
     tx.priceObservation.create.mockResolvedValue({ id: 'observation-1' });
+    prisma.priceObservation.findFirst.mockResolvedValue(null);
     tx.priceAlert.findMany.mockResolvedValue([
       { id: 'alert-1', userId: 'user-1' },
       { id: 'alert-2', userId: 'user-2' },
@@ -91,4 +92,46 @@ describe('PriceIngestionController', () => {
     await expect(controller.create('missing', body)).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
+  it('returns an existing observation for a repeated provider observation ID without triggering alerts again', async () => {
+    prisma.retailerListing.findUnique.mockResolvedValue({
+      id: 'listing-1',
+      currency: 'INR',
+      productVariantId: 'variant-1',
+    });
+    prisma.priceObservation.findFirst.mockResolvedValue({ id: 'observation-existing' });
+
+    const result = await controller.create('listing-1', {
+      ...body,
+      externalObservationId: 'provider-event-001',
+    });
+
+    expect(result).toEqual({
+      observation: { id: 'observation-existing' },
+      duplicate: true,
+      alertsTriggered: 0,
+      notificationsQueued: 0,
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('persists the provider observation ID for a new observation', async () => {
+    prisma.retailerListing.findUnique.mockResolvedValue({
+      id: 'listing-1',
+      currency: 'INR',
+      productVariantId: 'variant-1',
+    });
+    tx.priceAlert.findMany.mockResolvedValue([]);
+
+    await controller.create('listing-1', {
+      ...body,
+      externalObservationId: 'provider-event-002',
+    });
+
+    expect(tx.priceObservation.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        externalObservationId: 'provider-event-002',
+      }),
+    });
+  });
+
 });
