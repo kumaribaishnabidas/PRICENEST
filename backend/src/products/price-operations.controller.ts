@@ -46,7 +46,7 @@ export class PriceOperationsController {
   }
 
   @Patch('listings/:listingId/review')
-  async reviewListing(\n    @Param('listingId') listingId: string,\n    @Body() body: ReviewListingDto,\n    @Req() request: OperationsAuthenticatedRequest,\n  ) {
+  async reviewListing(\n    @Param('listingId') listingId: string,\n    @Body() body: ReviewListingDto,\n    @Req() request?: OperationsAuthenticatedRequest,\n  ) {
     const updated = await this.prisma.$transaction(async (tx) => {
       const result = await tx.retailerListing.updateMany({
         where: { id: listingId, verificationStatus: 'PENDING' },
