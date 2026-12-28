@@ -19,6 +19,7 @@ describe('PriceIngestionGuard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     delete process.env[envName];
+    delete process.env[`${envName}_PREVIOUS`];
     delete process.env.PRICE_INGESTION_API_KEY;
     delete process.env.PRICE_INGESTION_ALLOW_LEGACY_SHARED_KEY;
     prisma.retailerListing.findUnique.mockResolvedValue({
@@ -28,6 +29,7 @@ describe('PriceIngestionGuard', () => {
 
   afterAll(() => {
     delete process.env[envName];
+    delete process.env[`${envName}_PREVIOUS`];
     delete process.env.PRICE_INGESTION_API_KEY;
     delete process.env.PRICE_INGESTION_ALLOW_LEGACY_SHARED_KEY;
   });
@@ -39,6 +41,18 @@ describe('PriceIngestionGuard', () => {
       where: { id: 'listing-1' },
       select: { retailer: { select: { id: true, status: true } } },
     });
+  });
+
+
+  it('accepts the previous retailer credential during a controlled rotation', async () => {
+    process.env[envName] = 'c'.repeat(48);
+    process.env[`${envName}_PREVIOUS`] = key;
+    await expect(guard.canActivate(context())).resolves.toBe(true);
+  });
+
+  it('rejects a previous credential when it is not configured', async () => {
+    process.env[envName] = 'c'.repeat(48);
+    await expect(guard.canActivate(context())).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('rejects a credential belonging to another retailer', async () => {
