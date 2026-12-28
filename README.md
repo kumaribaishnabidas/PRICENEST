@@ -57,3 +57,11 @@ PRICENEST will use retailer-approved or otherwise permitted sources. It will not
 ## License
 
 No license has been selected yet. Until a license is added, standard copyright applies to this repository.
+
+## Product and engineering standards
+
+- [Product, technical and UX specification](docs/product-and-ux-spec.md)
+- [Security hardening checklist](docs/security-hardening-checklist.md)
+- [AI-assisted maintenance and cleanup prompt](docs/ai-assisted-maintenance.md)
+
+The web and mobile clients are planned; the UX specification records required shopper and operator journeys without implying those screens are already implemented. Configure exact browser origins with CORS_ORIGINS before connecting a web client.
