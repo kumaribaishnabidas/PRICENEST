@@ -15,7 +15,7 @@ describe('ProductsController customer resources', () => {
       delete: jest.fn(),
     },
     productVariant: { findFirst: jest.fn() },
-    priceAlert: { findMany: jest.fn(), create: jest.fn() },
+    priceAlert: { findMany: jest.fn(), create: jest.fn(), updateMany: jest.fn(), findFirst: jest.fn() },
   };
   const controller = new ProductsController(prisma as never);
   const request = { user: { id: 'user-1', email: 'user@example.test' } } as never;
@@ -66,6 +66,36 @@ describe('ProductsController customer resources', () => {
       controller.removeWishlistItem(request, 'foreign-wishlist', 'item-1'),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.wishlistItem.delete).not.toHaveBeenCalled();
+  });
+
+  it('pauses only an active alert owned by the authenticated user', async () => {
+    prisma.priceAlert.updateMany.mockResolvedValue({ count: 1 });
+    prisma.priceAlert.findFirst.mockResolvedValue({ id: 'alert-1', status: 'PAUSED' });
+    await controller.pausePriceAlert(request, 'alert-1');
+    expect(prisma.priceAlert.updateMany).toHaveBeenCalledWith({
+      where: { id: 'alert-1', userId: 'user-1', status: 'ACTIVE' },
+      data: { status: 'PAUSED' },
+    });
+  });
+
+  it('does not resume an alert owned by another user', async () => {
+    prisma.priceAlert.updateMany.mockResolvedValue({ count: 0 });
+    await expect(controller.resumePriceAlert(request, 'foreign-alert')).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.priceAlert.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('archives a triggered alert belonging to the authenticated user', async () => {
+    prisma.priceAlert.updateMany.mockResolvedValue({ count: 1 });
+    prisma.priceAlert.findFirst.mockResolvedValue({ id: 'alert-1', status: 'ARCHIVED' });
+    await controller.archivePriceAlert(request, 'alert-1');
+    expect(prisma.priceAlert.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'alert-1',
+        userId: 'user-1',
+        status: { in: ['ACTIVE', 'PAUSED', 'TRIGGERED'] },
+      },
+      data: { status: 'ARCHIVED' },
+    });
   });
 
   it('lists only the authenticated user price alerts', async () => {
