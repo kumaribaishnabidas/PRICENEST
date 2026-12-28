@@ -22,7 +22,21 @@ function getWebhookUrl(): URL {
 }
 
 async function claimBatch(): Promise<Array<{ id: string; attempts: number }>> {
-  return prisma.$transaction(async (tx) => tx.$queryRaw<Array<{ id: string; attempts: number }>>`
+  return prisma.$transaction(async (tx) => {
+    await tx.alertNotification.updateMany({
+      where: {
+        status: NotificationDeliveryStatus.PROCESSING,
+        attempts: { gte: maxAttempts },
+        lockedAt: { lt: new Date(Date.now() - 10 * 60 * 1000) },
+      },
+      data: {
+        status: NotificationDeliveryStatus.FAILED,
+        nextAttemptAt: null,
+        lockedAt: null,
+        lastError: 'Worker lease expired after the final delivery attempt.',
+      },
+    });
+    return tx.$queryRaw<Array<{ id: string; attempts: number }>>`
     UPDATE "AlertNotification"
     SET "status" = 'PROCESSING'::"NotificationDeliveryStatus",
         "attempts" = "attempts" + 1,
