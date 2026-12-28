@@ -46,6 +46,9 @@ class Product(Base):
 
 class ProductVariant(Base):
     __tablename__ = "ProductVariant"
+    __table_args__ = (
+        Index("ProductVariant_productId_idx", "productId"),
+    )
     id: Mapped[str] = mapped_column(String, primary_key=True)
     product_id: Mapped[str] = mapped_column("productId", ForeignKey("Product.id", ondelete="CASCADE"))
     sku: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -55,6 +58,11 @@ class ProductVariant(Base):
 
 class RetailerListing(Base):
     __tablename__ = "RetailerListing"
+    __table_args__ = (
+        UniqueConstraint("retailerId", "externalId", name="RetailerListing_retailerId_externalId_key"),
+        Index("RetailerListing_productVariantId_idx", "productVariantId"),
+        Index("RetailerListing_verificationStatus_createdAt_idx", "verificationStatus", "createdAt"),
+    )
     id: Mapped[str] = mapped_column(String, primary_key=True)
     retailer_id: Mapped[str] = mapped_column("retailerId", ForeignKey("Retailer.id", ondelete="RESTRICT"))
     product_variant_id: Mapped[str] = mapped_column("productVariantId", ForeignKey("ProductVariant.id", ondelete="RESTRICT"))
@@ -68,7 +76,10 @@ class RetailerListing(Base):
 
 class PriceObservation(Base):
     __tablename__ = "PriceObservation"
-    __table_args__ = (UniqueConstraint("listingId", "externalObservationId", name="PriceObservation_listingId_externalObservationId_key"),)
+    __table_args__ = (
+        UniqueConstraint("listingId", "externalObservationId", name="PriceObservation_listingId_externalObservationId_key"),
+        Index("PriceObservation_listingId_observedAt_idx", "listingId", "observedAt"),
+    )
     id: Mapped[str] = mapped_column(String, primary_key=True)
     listing_id: Mapped[str] = mapped_column("listingId", ForeignKey("RetailerListing.id", ondelete="CASCADE"))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
@@ -83,6 +94,10 @@ class PriceObservation(Base):
 
 class PriceIngestionAudit(Base):
     __tablename__ = "PriceIngestionAudit"
+    __table_args__ = (
+        Index("PriceIngestionAudit_retailerId_createdAt_idx", "retailerId", "createdAt"),
+        Index("PriceIngestionAudit_listingId_createdAt_idx", "listingId", "createdAt"),
+    )
     id: Mapped[str] = mapped_column(String, primary_key=True)
     retailer_id: Mapped[str] = mapped_column("retailerId", ForeignKey("Retailer.id", ondelete="RESTRICT"))
     listing_id: Mapped[str] = mapped_column("listingId", ForeignKey("RetailerListing.id", ondelete="RESTRICT"))
