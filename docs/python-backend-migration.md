@@ -8,6 +8,10 @@ Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, PostgreSQL 16, Redis, 
 
 - GET /api/v1/health
 - POST /api/v1/auth/register, /login, /refresh, /logout
+- GET /api/v1/wishlists: authenticated user's wishlists and saved variant IDs.
+- POST /api/v1/wishlists: create a named wishlist for the authenticated user.
+- POST /api/v1/wishlists/{wishlist_id}/items: add an active product variant; duplicate additions are idempotent.
+- DELETE /api/v1/wishlists/{wishlist_id}/items/{variant_id}: remove a saved variant. All wishlist operations enforce ownership.
 - GET /api/v1/products: active product search with verified retailer listings and latest observations.
 - GET /api/v1/products/variants/{variant_id}/compare: exact-variant offers, grouped by currency and sorted by delivered total.
 - GET /api/v1/products/listings/{listing_id}/history: verified active listing history, newest-first, limit 1–100 (default 30).
@@ -25,4 +29,4 @@ PostgreSQL integration coverage now runs in CI against an isolated PostgreSQL 16
 
 ## Migration safeguards
 
-Wishlists, moderation, and matching remain on NestJS. Alert evaluation and durable notification outbox creation are implemented in the FastAPI ingestion transaction. A standalone Python worker (`python -m app.notification_worker`) now claims outbox records with PostgreSQL row locks and SKIP LOCKED semantics, sends an authenticated idempotent webhook, recovers stale leases, and retries failures with bounded exponential backoff (maximum five attempts). It requires NOTIFICATION_WEBHOOK_URL and NOTIFICATION_WEBHOOK_TOKEN; non-local webhook URLs must use HTTPS. Do not switch clients or remove NestJS until route parity and PostgreSQL integration tests pass. No production migration or deployment is performed.
+Moderation and product matching remain on NestJS. Wishlist create/list/add/remove operations now have FastAPI parity for the documented routes; clients remain on NestJS until the complete migration is validated. Alert evaluation and durable notification outbox creation are implemented in the FastAPI ingestion transaction. A standalone Python worker (`python -m app.notification_worker`) now claims outbox records with PostgreSQL row locks and SKIP LOCKED semantics, sends an authenticated idempotent webhook, recovers stale leases, and retries failures with bounded exponential backoff (maximum five attempts). It requires NOTIFICATION_WEBHOOK_URL and NOTIFICATION_WEBHOOK_TOKEN; non-local webhook URLs must use HTTPS. Do not switch clients or remove NestJS until route parity and PostgreSQL integration tests pass. No production migration or deployment is performed.
