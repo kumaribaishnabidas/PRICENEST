@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PriceOperationsController } from './price-operations.controller';
 
 describe('PriceOperationsController', () => {
@@ -185,7 +185,7 @@ describe('PriceOperationsController', () => {
       createdAt: new Date('2026-12-28T10:00:00.000Z'),
     }];
     prisma.operationsReviewAudit.findMany.mockResolvedValue(audit);
-    await expect(controller.reviewAudits('PRODUCT', 'product-1', '20')).resolves.toEqual(audit);
+    await expect(controller.reviewAudits({} as never, 'PRODUCT', 'product-1', '20')).resolves.toEqual(audit);
     expect(prisma.operationsReviewAudit.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { entityType: 'PRODUCT', entityId: 'product-1' },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -194,7 +194,7 @@ describe('PriceOperationsController', () => {
   });
 
   it.each(['0', '101', '1.5', 'abc'])('rejects invalid review audit limit %s', async (limit) => {
-    await expect(controller.reviewAudits(undefined, undefined, limit)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(controller.reviewAudits({} as never, undefined, undefined, limit)).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
   });
 
@@ -203,7 +203,7 @@ describe('PriceOperationsController', () => {
     const cursorDate = new Date('2026-12-28T10:00:00.000Z');
     prisma.operationsReviewAudit.findUnique.mockResolvedValue({ id: 'audit-20', createdAt: cursorDate, entityType: 'PRODUCT', entityId: 'product-1' });
     prisma.operationsReviewAudit.findMany.mockResolvedValue([]);
-    await controller.reviewAudits('PRODUCT', undefined, '20', 'audit-20');
+    await controller.reviewAudits({} as never, 'PRODUCT', undefined, '20', 'audit-20');
     expect(prisma.operationsReviewAudit.findUnique).toHaveBeenCalledWith({
       where: { id: 'audit-20' },
       select: { id: true, createdAt: true, entityType: true, entityId: true },
@@ -229,21 +229,35 @@ describe('PriceOperationsController', () => {
       entityType: 'RETAILER_LISTING',
       entityId: 'listing-1',
     });
-    await expect(controller.reviewAudits('PRODUCT', 'product-1', undefined, 'audit-listing'))
+    await expect(controller.reviewAudits({} as never, 'PRODUCT', 'product-1', undefined, 'audit-listing'))
       .rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown review-audit cursor', async () => {
     prisma.operationsReviewAudit.findUnique.mockResolvedValue(null);
-    await expect(controller.reviewAudits(undefined, undefined, undefined, 'missing'))
+    await expect(controller.reviewAudits({} as never, undefined, undefined, undefined, 'missing'))
       .rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
   });
 
   it('rejects unsupported review audit entity types', async () => {
-    await expect(controller.reviewAudits('USER')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(controller.reviewAudits({} as never, 'USER')).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
+  });
+
+  it('restricts named reviewers from reading the operations audit trail', async () => {
+    const request = { operationsActor: { userId: 'reviewer-1', role: 'REVIEWER' as const } };
+    await expect(controller.reviewAudits(request as never)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
+    expect(prisma.operationsReviewAudit.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('allows named administrators to read the operations audit trail', async () => {
+    const request = { operationsActor: { userId: 'admin-1', role: 'ADMIN' as const } };
+    prisma.operationsReviewAudit.findMany.mockResolvedValue([]);
+    await expect(controller.reviewAudits(request as never)).resolves.toEqual([]);
+    expect(prisma.operationsReviewAudit.findMany).toHaveBeenCalled();
   });
 
   it('publishes a product only when it is awaiting review', async () => {
