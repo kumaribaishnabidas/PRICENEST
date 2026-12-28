@@ -63,7 +63,7 @@ Use retailer-approved or otherwise permitted sources. Do not bypass access contr
 - [Product, technical and UX specification](docs/product-and-ux-spec.md)
 - [Security hardening checklist](docs/security-hardening-checklist.md)
 - [API rate limiting](docs/api-rate-limiting.md)
-- [Design, UX and launch standards](docs/design-and-ux-standards.md)
+- [Design, UX and launch standards](docs/design-and-launch-standards.md)
 - [Launch readiness checklist](docs/launch-readiness-checklist.md)
 - [Delivery roadmap](docs/DELIVERY_ROADMAP.md)
 - [Python backend migration](docs/python-backend-migration.md)
