@@ -7,7 +7,7 @@ def test_alert_and_notification_models_map_expected_columns():
     assert "targetAmount" in PriceAlert.__table__.c
     assert "priceAlertId" in AlertNotification.__table__.c
     assert "nextAttemptAt" in AlertNotification.__table__.c
-    assert AlertNotification.__table__.c.priceAlertId.unique is True
+    assert any(\n        constraint.__class__.__name__ == "UniqueConstraint"\n        and [column.name for column in constraint.columns] == ["priceAlertId"]\n        for constraint in AlertNotification.__table__.constraints\n    )
 
 
 def test_price_ingestion_route_is_registered():
