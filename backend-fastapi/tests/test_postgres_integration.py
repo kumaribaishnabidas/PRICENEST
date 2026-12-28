@@ -353,3 +353,104 @@ async def test_wishlist_is_user_scoped_and_item_addition_is_idempotent(postgres_
             assert foreign.status_code == 404
     finally:
         app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.mark.asyncio
+async def test_price_alert_lifecycle_and_notifications_are_user_scoped(postgres_session):
+    from datetime import timedelta
+    import jwt
+    from httpx import ASGITransport, AsyncClient
+
+    from app.database import get_session
+    from app.main import app
+    from app.settings import settings
+
+    session = postgres_session
+    user_id, other_user_id = str(uuid4()), str(uuid4())
+    product_id, variant_id = str(uuid4()), str(uuid4())
+    alert_id = str(uuid4())
+    session.add_all([
+        User(id=user_id, email=f"{user_id}@alerts.test", password_hash="test", full_name="Alert Owner"),
+        User(id=other_user_id, email=f"{other_user_id}@alerts.test", password_hash="test", full_name="Other User"),
+        Product(id=product_id, name="Alert Product", status="ACTIVE"),
+    ])
+    await session.flush()
+    session.add(ProductVariant(id=variant_id, product_id=product_id, sku="ALERT-001"))
+    session.add(PriceAlert(
+        id=alert_id, user_id=user_id, product_variant_id=variant_id,
+        target_amount=Decimal("2500.00"), currency="INR", status="ACTIVE",
+    ))
+    await session.flush()
+    session.add(AlertNotification(
+        id=str(uuid4()), user_id=user_id, price_alert_id=alert_id,
+        status="PENDING", attempts=0,
+    ))
+    await session.commit()
+
+    def make_token(subject):
+        return jwt.encode({
+            "sub": subject, "type": "access",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=10),
+        }, settings.jwt_access_secret, algorithm=settings.jwt_algorithm)
+
+    async def override_session():
+        yield session
+
+    app.dependency_overrides[get_session] = override_session
+    try:
+        headers = {"Authorization": f"Bearer {make_token(user_id)}"}
+        other_headers = {"Authorization": f"Bearer {make_token(other_user_id)}"}
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            listed = await client.get("/api/v1/products/me/price-alerts", headers=headers)
+            assert listed.status_code == 200
+            assert [row["id"] for row in listed.json()] == [alert_id]
+
+            created = await client.post(
+                "/api/v1/products/me/price-alerts",
+                json={"productVariantId": variant_id, "targetAmount": "1999.99", "currency": "INR"},
+                headers=headers,
+            )
+            assert created.status_code == 201, created.text
+            created_id = created.json()["id"]
+            assert created.json()["status"] == "ACTIVE"
+
+            invalid = await client.post(
+                "/api/v1/products/me/price-alerts",
+                json={"productVariantId": variant_id, "targetAmount": "0", "currency": "INR"},
+                headers=headers,
+            )
+            assert invalid.status_code == 422
+
+            foreign = await client.patch(
+                f"/api/v1/products/me/price-alerts/{alert_id}/pause", headers=other_headers
+            )
+            assert foreign.status_code == 404
+
+            paused = await client.patch(
+                f"/api/v1/products/me/price-alerts/{created_id}/pause", headers=headers
+            )
+            assert paused.status_code == 200 and paused.json()["status"] == "PAUSED"
+            resumed = await client.patch(
+                f"/api/v1/products/me/price-alerts/{created_id}/resume", headers=headers
+            )
+            assert resumed.status_code == 200 and resumed.json()["status"] == "ACTIVE"
+            archived = await client.patch(
+                f"/api/v1/products/me/price-alerts/{created_id}/archive", headers=headers
+            )
+            assert archived.status_code == 200 and archived.json()["status"] == "ARCHIVED"
+            cannot_resume = await client.patch(
+                f"/api/v1/products/me/price-alerts/{created_id}/resume", headers=headers
+            )
+            assert cannot_resume.status_code == 404
+
+            notifications = await client.get("/api/v1/products/me/notifications", headers=headers)
+            assert notifications.status_code == 200
+            assert len(notifications.json()) == 1
+            assert notifications.json()[0]["priceAlertId"] == alert_id
+            foreign_notifications = await client.get(
+                "/api/v1/products/me/notifications", headers=other_headers
+            )
+            assert foreign_notifications.status_code == 200
+            assert foreign_notifications.json() == []
+    finally:
+        app.dependency_overrides.pop(get_session, None)
