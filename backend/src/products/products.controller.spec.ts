@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { ProductsController } from './products.controller';
 
 describe('ProductsController customer resources', () => {
