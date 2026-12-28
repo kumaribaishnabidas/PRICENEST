@@ -1,7 +1,13 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Query, UseGuards } from '@nestjs/common';
-import { IsIn, IsString } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { PriceOperationsGuard } from './price-operations.guard';
+
+class ReviewListingDto {
+  @IsString()
+  @IsIn(['VERIFIED', 'REJECTED'])
+  status!: 'VERIFIED' | 'REJECTED';
+}
 
 class ReviewProductDto {
   @IsString()
@@ -14,6 +20,46 @@ class ReviewProductDto {
 export class PriceOperationsController {
   constructor(private readonly prisma: PrismaService) {}
 
+
+  @Get('listings/pending-review')
+  async pendingListings(@Query('limit') limitValue?: string) {
+    const limit = limitValue === undefined ? 50 : Number(limitValue);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new BadRequestException('limit must be an integer between 1 and 100.');
+    }
+    return this.prisma.retailerListing.findMany({
+      where: { verificationStatus: 'PENDING' },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      select: {
+        id: true,
+        externalId: true,
+        productUrl: true,
+        titleAtSource: true,
+        currency: true,
+        createdAt: true,
+        retailer: { select: { id: true, name: true, status: true } },
+        variant: { select: { id: true, gtin: true, sku: true, product: { select: { id: true, name: true, brand: true } } } },
+      },
+    });
+  }
+
+  @Patch('listings/:listingId/review')
+  async reviewListing(@Param('listingId') listingId: string, @Body() body: ReviewListingDto) {
+    const updated = await this.prisma.retailerListing.updateMany({
+      where: { id: listingId, verificationStatus: 'PENDING' },
+      data: { verificationStatus: body.status, verificationReviewedAt: new Date() },
+    });
+    if (updated.count === 0) {
+      const listing = await this.prisma.retailerListing.findUnique({ where: { id: listingId }, select: { id: true } });
+      if (!listing) throw new NotFoundException('Retailer listing was not found.');
+      throw new ConflictException('Retailer listing is no longer awaiting verification.');
+    }
+    return this.prisma.retailerListing.findUnique({
+      where: { id: listingId },
+      select: { id: true, verificationStatus: true, verificationReviewedAt: true },
+    });
+  }
 
   @Get('products/pending-review')
   async pendingProducts(@Query('limit') limitValue?: string) {
