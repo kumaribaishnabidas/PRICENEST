@@ -29,3 +29,7 @@ def test_auth_requests_accept_existing_camel_case_contract():
     }
     parsed = RegisterRequest.model_validate(registration)
     assert parsed.full_name == "New User"
+
+def test_product_catalogue_rejects_out_of_range_limit():
+    response = client.get("/api/v1/products?limit=0")
+    assert response.status_code == 422
