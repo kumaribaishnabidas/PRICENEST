@@ -401,6 +401,7 @@ export class ProductsController {
         variants: {
           include: {
             listings: {
+              where: { verificationStatus: 'VERIFIED', retailer: { status: 'ACTIVE' } },
               include: {
                 retailer: { select: { id: true, name: true, websiteUrl: true } },
                 observations: { orderBy: { observedAt: 'desc' }, take: 20 },
