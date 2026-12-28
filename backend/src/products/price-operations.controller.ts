@@ -103,7 +103,7 @@ export class PriceOperationsController {
         name: true,
         brand: true,
         category: true,
-        variants: { select: { gtin: true, mpn: true } },
+        variants: { select: { gtin: true, mpn: true, attributes: true } },
       },
     });
     if (!source) throw new NotFoundException('Product was not found.');
@@ -120,7 +120,7 @@ export class PriceOperationsController {
         name: true,
         brand: true,
         category: true,
-        variants: { select: { gtin: true, mpn: true } },
+        variants: { select: { gtin: true, mpn: true, attributes: true } },
       },
     });
 
