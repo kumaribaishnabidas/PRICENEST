@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy import DateTime, Enum as SAEnum, ForeignKey, JSON, Numeric, String, Text, func
+from sqlalchemy import DateTime, Enum as SAEnum, ForeignKey, JSON, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase):
@@ -68,6 +68,7 @@ class RetailerListing(Base):
 
 class PriceObservation(Base):
     __tablename__ = "PriceObservation"
+    __table_args__ = (UniqueConstraint("listingId", "externalObservationId", name="PriceObservation_listingId_externalObservationId_key"),)
     id: Mapped[str] = mapped_column(String, primary_key=True)
     listing_id: Mapped[str] = mapped_column("listingId", ForeignKey("RetailerListing.id", ondelete="CASCADE"))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
