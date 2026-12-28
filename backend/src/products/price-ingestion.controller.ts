@@ -71,15 +71,19 @@ export class PriceIngestionController {
     }
 
     const observedAt = new Date(body.observedAt);
+    const externalObservationId = body.externalObservationId?.trim();
+    if (externalObservationId !== undefined && externalObservationId.length === 0) {
+      throw new BadRequestException('External observation ID cannot be blank.');
+    }
     if (observedAt.getTime() > Date.now()) {
       throw new BadRequestException('Observation time cannot be in the future.');
     }
 
-    if (body.externalObservationId) {
+    if (externalObservationId) {
       const existing = await this.prisma.priceObservation.findFirst({
         where: {
           listingId: listing.id,
-          externalObservationId: body.externalObservationId,
+          externalObservationId: externalObservationId,
         },
       });
       if (existing) return { observation: existing, duplicate: true, alertsTriggered: 0, notificationsQueued: 0 };
@@ -96,7 +100,7 @@ export class PriceIngestionController {
           sourceLabel: body.sourceLabel.trim(),
           observedAt,
           ...(body.shippingAmount !== undefined ? { shippingAmount: body.shippingAmount } : {}),
-          ...(body.externalObservationId ? { externalObservationId: body.externalObservationId } : {}),
+          ...(externalObservationId ? { externalObservationId: externalObservationId } : {}),
         },
       });
 
@@ -136,14 +140,14 @@ export class PriceIngestionController {
       });
     } catch (error) {
       if (
-        body.externalObservationId &&
+        externalObservationId &&
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
         const existing = await this.prisma.priceObservation.findFirst({
           where: {
             listingId: listing.id,
-            externalObservationId: body.externalObservationId,
+            externalObservationId: externalObservationId,
           },
         });
         if (existing) {
