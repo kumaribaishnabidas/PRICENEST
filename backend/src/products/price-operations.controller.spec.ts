@@ -200,12 +200,12 @@ describe('PriceOperationsController', () => {
 
   it('uses a stable composite cursor for the next review-audit page', async () => {
     const cursorDate = new Date('2026-12-28T10:00:00.000Z');
-    prisma.operationsReviewAudit.findUnique.mockResolvedValue({ id: 'audit-20', createdAt: cursorDate });
+    prisma.operationsReviewAudit.findUnique.mockResolvedValue({ id: 'audit-20', createdAt: cursorDate, entityType: 'PRODUCT', entityId: 'product-1' });
     prisma.operationsReviewAudit.findMany.mockResolvedValue([]);
     await controller.reviewAudits('PRODUCT', undefined, '20', 'audit-20');
     expect(prisma.operationsReviewAudit.findUnique).toHaveBeenCalledWith({
       where: { id: 'audit-20' },
-      select: { id: true, createdAt: true },
+      select: { id: true, createdAt: true, entityType: true, entityId: true },
     });
     expect(prisma.operationsReviewAudit.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
@@ -218,6 +218,19 @@ describe('PriceOperationsController', () => {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 20,
     }));
+  });
+
+
+  it('rejects a cursor outside the requested audit filter', async () => {
+    prisma.operationsReviewAudit.findUnique.mockResolvedValue({
+      id: 'audit-listing',
+      createdAt: new Date('2026-12-28T10:00:00.000Z'),
+      entityType: 'RETAILER_LISTING',
+      entityId: 'listing-1',
+    });
+    await expect(controller.reviewAudits('PRODUCT', 'product-1', undefined, 'audit-listing'))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown review-audit cursor', async () => {
