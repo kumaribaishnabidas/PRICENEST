@@ -155,6 +155,26 @@ export class ProductsController {
     return { deleted: true };
   }
 
+  @Get('me/notifications')
+  @UseGuards(JwtAccessGuard)
+  async listNotifications(@Req() request: AuthenticatedRequest) {
+    return this.prisma.alertNotification.findMany({
+      where: { userId: request.user.id },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        priceAlertId: true,
+        status: true,
+        attempts: true,
+        lastError: true,
+        createdAt: true,
+        updatedAt: true,
+        sentAt: true,
+      },
+    });
+  }
+
   @Patch('me/price-alerts/:alertId/pause')
   @UseGuards(JwtAccessGuard)
   async pausePriceAlert(
