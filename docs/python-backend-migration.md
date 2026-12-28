@@ -10,6 +10,19 @@ The FastAPI service currently provides the application entry point, versioned he
 
 The existing NestJS service remains the active feature-complete API during migration. It must not be removed or silently replaced until the FastAPI implementation has equivalent tested behavior for authentication and refresh-session revocation, product and variant catalogue, retailer listings and price ingestion, price history and comparison, product moderation and matching, wishlists, price alerts, alert evaluation, notification outbox, and delivery worker operations.
 
+## Implemented FastAPI surface
+
+The initial Python service now includes:
+
+- GET /api/v1/health
+- POST /api/v1/auth/register
+- POST /api/v1/auth/login
+- POST /api/v1/auth/refresh
+- POST /api/v1/auth/logout
+- GET /api/v1/products with active-product search, case-insensitive name/brand/description matching, category filtering, bounded pagination, verified retailer listings, and the latest price observation per listing.
+
+The catalogue read path uses SQLAlchemy mappings for existing User, RefreshSession, Product, ProductVariant, Retailer, RetailerListing, and PriceObservation tables. Wishlists, price alerts, ingestion, comparison detail, moderation, and notification delivery still run through the NestJS service.
+
 ## Migration sequence
 
 1. Establish Python service, configuration, health checks, linting, and tests.
