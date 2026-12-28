@@ -287,7 +287,7 @@ async def test_public_product_detail_comparison_and_history(postgres_session):
 
 
 @pytest.mark.asyncio
-async def test_wishlist_is_user_scoped_and_item_addition_is_idempotent(postgres_session):
+async def test_wishlist_is_user_scoped_and_matches_nestjs_contract(postgres_session):
     from datetime import timedelta
     import jwt
     from httpx import ASGITransport, AsyncClient
@@ -329,7 +329,7 @@ async def test_wishlist_is_user_scoped_and_item_addition_is_idempotent(postgres_
             assert first.status_code == 201, first.text
             assert first.json()["alreadyPresent"] is False
             duplicate = await client.post(f"/api/v1/products/me/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers=headers)
-            assert duplicate.status_code == 201, duplicate.text
+            assert duplicate.status_code == 409, duplicate.text
             created = await client.post(
                 "/api/v1/products/me/wishlists", json={"name": "Price Watch"}, headers=headers
             )
