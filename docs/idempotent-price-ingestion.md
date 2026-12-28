@@ -42,7 +42,7 @@ If a provider does not supply `externalObservationId`, the request remains appen
 ## Operational notes
 
 - Provider credentials are retailer-scoped, but they are environment-managed rather than issued through a public credential-management API.
-- Rotate a retailer credential by replacing its environment secret and restarting or redeploying the backend. The previous credential stops working once the old value is removed.
+- Rotate a retailer credential with an overlap window: set the new value in `PRICE_INGESTION_API_KEY_<NORMALIZED_RETAILER_ID>` and temporarily set the old value in `PRICE_INGESTION_API_KEY_<NORMALIZED_RETAILER_ID>_PREVIOUS`. Redeploy, update the provider to use the new value, then remove the `_PREVIOUS` secret and redeploy again. Both values are accepted only during the overlap window. Keep the overlap short and remove the old value promptly.
 - Use a distinct provider event ID for each genuinely new observation.
 - Do not generate a fresh random event ID for each retry.
 - Database uniqueness protects concurrent retries from inserting duplicate records.
