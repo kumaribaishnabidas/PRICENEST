@@ -7,7 +7,7 @@ describe('PriceOperationsController', () => {
     retailerListing: { findMany: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
     product: { findMany: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
     priceIngestionAudit: { groupBy: jest.fn(), findFirst: jest.fn() },
-    operationsReviewAudit: { create: jest.fn() },
+    operationsReviewAudit: { create: jest.fn(), findMany: jest.fn() },
     $transaction: jest.fn(),
   };
   const controller = new PriceOperationsController(prisma as never);
@@ -172,6 +172,34 @@ describe('PriceOperationsController', () => {
   it.each(['0', '251', '1.5', 'abc'])('rejects invalid match-candidate limit %s', async (limit) => {
     await expect(controller.productMatchCandidates('source', limit)).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.product.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('returns a bounded review audit history filtered by entity', async () => {
+    const audit = [{
+      id: 'audit-1',
+      entityType: 'PRODUCT',
+      entityId: 'product-1',
+      previousStatus: 'NEEDS_REVIEW',
+      newStatus: 'ACTIVE',
+      createdAt: new Date('2026-12-28T10:00:00.000Z'),
+    }];
+    prisma.operationsReviewAudit.findMany.mockResolvedValue(audit);
+    await expect(controller.reviewAudits('PRODUCT', 'product-1', '20')).resolves.toEqual(audit);
+    expect(prisma.operationsReviewAudit.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { entityType: 'PRODUCT', entityId: 'product-1' },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    }));
+  });
+
+  it.each(['0', '101', '1.5', 'abc'])('rejects invalid review audit limit %s', async (limit) => {
+    await expect(controller.reviewAudits(undefined, undefined, limit)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsupported review audit entity types', async () => {
+    await expect(controller.reviewAudits('USER')).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
   });
 
   it('publishes a product only when it is awaiting review', async () => {
