@@ -63,13 +63,12 @@ model ProductVariant {
   id          String           @id @default(cuid())
   productId   String
   sku         String?
-  gtin        String?
+  gtin        String?          @unique
   mpn         String?
   attributes  Json?
   product     Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
   listings    RetailerListing[]
 
-  gtin        String?          @unique
   @@index([productId])
 }
 
