@@ -78,3 +78,13 @@ class PriceObservation(Base):
     collected_at: Mapped[datetime] = mapped_column("collectedAt", DateTime, server_default=func.now())
     shipping_amount: Mapped[Decimal | None] = mapped_column("shippingAmount", Numeric(12, 2), nullable=True)
     external_observation_id: Mapped[str | None] = mapped_column("externalObservationId", String, nullable=True)
+
+
+class PriceIngestionAudit(Base):
+    __tablename__ = "PriceIngestionAudit"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    retailer_id: Mapped[str] = mapped_column("retailerId", ForeignKey("Retailer.id", ondelete="RESTRICT"))
+    listing_id: Mapped[str] = mapped_column("listingId", ForeignKey("RetailerListing.id", ondelete="RESTRICT"))
+    external_observation_id: Mapped[str | None] = mapped_column("externalObservationId", String, nullable=True)
+    outcome: Mapped[str] = mapped_column(SAEnum("ACCEPTED", "DUPLICATE", name="PriceIngestionOutcome"))
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
