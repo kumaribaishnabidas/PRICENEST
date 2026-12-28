@@ -28,3 +28,12 @@ These screens use the real API; they do not create sample records or fabricate o
 ## Authentication note
 
 This initial development client stores access and refresh tokens in browser session storage. That is not the recommended final production session architecture. Before production, move refresh-token handling to secure HttpOnly, SameSite cookies through a backend-for-frontend and add an appropriate CSRF strategy. Access tokens should not be persisted in local storage.
+
+## Production launch notes
+
+- Set `NEXT_PUBLIC_SITE_URL` to the final HTTPS origin at build time. Canonical metadata and the sitemap are intentionally omitted until this is configured.
+- Review and replace every bracketed legal placeholder in `/privacy` and `/terms` before publication. The pages are drafts, not legal advice.
+- The client currently uses browser session storage for bearer tokens. Replace this development approach with secure HttpOnly, SameSite cookies and a CSRF strategy before production.
+- The Next.js app sends baseline security headers and a restrictive Content Security Policy. Confirm the configured API origin is the only required external connection before deployment.
+- No analytics or advertising trackers are currently installed. Add consent management before enabling non-essential tracking.
+- API rate limiting currently uses in-memory counters; configure a shared Redis store before running multiple API instances.
