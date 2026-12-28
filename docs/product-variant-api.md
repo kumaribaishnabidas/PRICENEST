@@ -37,4 +37,4 @@ The endpoint verifies that the parent product exists. It does not publish or act
 
 A variant represents one materially distinct sellable configuration. Attributes such as colour, capacity, size, model number or pack quantity should be recorded where relevant. Retailer listings should only be attached to the exact matching variant; do not combine prices for different configurations.
 
-GTIN duplicate checking is application-level in this initial implementation. Before high-volume ingestion, add a database-level uniqueness policy for normalized GTIN values and a review path for shared or invalid identifiers.
+GTIN uniqueness is enforced by both an application-level pre-check and a PostgreSQL unique index. The database constraint protects against concurrent requests. Before applying the migration to an existing database, check for duplicate non-null GTIN values and resolve them; migration execution is not automatic in this repository. A review path is still required for shared or invalid identifiers.
