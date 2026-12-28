@@ -5,6 +5,7 @@ os.environ.setdefault("JWT_REFRESH_SECRET", "test-refresh-secret-with-at-least-3
 
 from fastapi.testclient import TestClient
 from app.main import app
+from app.schemas import RefreshRequest, RegisterRequest
 
 client = TestClient(app)
 
@@ -16,7 +17,6 @@ def test_login_rejects_invalid_email():
     response = client.post("/api/v1/auth/login", json={"email": "invalid", "password": "password"})
     assert response.status_code == 422
 
-from app.schemas import RefreshRequest, RegisterRequest
 
 def test_auth_requests_accept_existing_camel_case_contract():
     refresh = RefreshRequest.model_validate({"refreshToken": "r" * 32})
