@@ -73,6 +73,7 @@ describe('PriceIngestionController', () => {
       observation: { id: 'observation-1' },
       alertsTriggered: 2,
       notificationsQueued: 2,
+      duplicate: false,
     });
   });
 
