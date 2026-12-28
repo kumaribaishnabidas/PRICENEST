@@ -7,7 +7,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { IsDateString, IsNumber, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { PriceIngestionGuard } from './price-ingestion.guard';
 
@@ -26,7 +26,7 @@ class CreatePriceObservationDto {
   availability?: string;
 
   @IsString()
-  @Min(1)
+  @MinLength(1)
   @MaxLength(120)
   sourceLabel!: string;
 
