@@ -145,6 +145,18 @@ model PriceIngestionAudit {
   @@index([listingId, createdAt])
 }
 
+model OperationsReviewAudit {
+  id             String   @id @default(cuid())
+  entityType     String
+  entityId       String
+  previousStatus String
+  newStatus      String
+  createdAt      DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([createdAt])
+}
+
 model Wishlist {
   id        String        @id @default(cuid())
   userId    String
