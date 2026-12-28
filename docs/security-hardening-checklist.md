@@ -19,8 +19,8 @@ This checklist is not a certification. Mark items complete only with code and te
 - [ ] Store provider credentials in a production secret manager.
 - [ ] Scan current tree and Git history for leaked secrets.
 ## API and browser controls
-- [ ] Add and verify security headers (Helmet or equivalent).
-- [ ] Configure explicit production CORS origins; no wildcard credentials.
+- [x] API adds baseline security headers including nosniff, frame denial, referrer policy, permissions policy, and a restrictive API content policy.
+- [x] CORS uses an exact comma-separated origin allowlist from CORS_ORIGINS; wildcard credentials are not enabled.
 - [ ] Add shared-store rate limiting before multi-instance deployment.
 - [ ] Disable debug mode and return generic internal errors in production.
 - [ ] Protect or disable interactive API docs in production as appropriate.
