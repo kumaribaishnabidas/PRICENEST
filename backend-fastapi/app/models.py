@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy import DateTime, ForeignKey, String, func
+from sqlalchemy import DateTime, Enum as SAEnum, ForeignKey, JSON, Numeric, String, Text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase):
@@ -24,7 +24,6 @@ class RefreshSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column("revokedAt", DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
 
-from sqlalchemy import Enum as SAEnum, ForeignKey, JSON, Numeric, Text
 
 class Retailer(Base):
     __tablename__ = "Retailer"
