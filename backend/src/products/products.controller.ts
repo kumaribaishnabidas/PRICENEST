@@ -365,11 +365,13 @@ export class ProductsController {
           currency: latest.currency,
           amount: latest.amount,
           shippingAmount: latest.shippingAmount,
+          totalAmount: latest.amount.plus(latest.shippingAmount ?? new Prisma.Decimal(0)),
           availability: latest.availability,
           sourceLabel: latest.sourceLabel,
           observedAt: latest.observedAt,
           collectedAt: latest.collectedAt,
-          isFresh: ageMs <= 24 * 60 * 60 * 1000,
+          ageMinutes: ageMs >= 0 ? Math.floor(ageMs / 60_000) : null,
+          isFresh: ageMs >= 0 && ageMs <= 24 * 60 * 60 * 1000,
         };
       });
 
@@ -381,7 +383,7 @@ export class ProductsController {
         currency,
         offers: comparisons
           .filter((item) => item.currency === currency)
-          .sort((a, b) => Number(a.amount) - Number(b.amount)),
+          .sort((a, b) => a.totalAmount.comparedTo(b.totalAmount)),
       })),
       listingsWithoutObservations: listings.length - comparisons.length,
     };
