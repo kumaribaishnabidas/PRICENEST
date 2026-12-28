@@ -6,6 +6,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -152,6 +153,52 @@ export class ProductsController {
     if (!item) throw new NotFoundException('Wishlist item was not found.');
     await this.prisma.wishlistItem.delete({ where: { id: item.id } });
     return { deleted: true };
+  }
+
+  @Patch('me/price-alerts/:alertId/pause')
+  @UseGuards(JwtAccessGuard)
+  async pausePriceAlert(
+    @Req() request: AuthenticatedRequest,
+    @Param('alertId') alertId: string,
+  ) {
+    const result = await this.prisma.priceAlert.updateMany({
+      where: { id: alertId, userId: request.user.id, status: 'ACTIVE' },
+      data: { status: 'PAUSED' },
+    });
+    if (result.count === 0) throw new NotFoundException('Active price alert was not found.');
+    return this.prisma.priceAlert.findFirst({ where: { id: alertId, userId: request.user.id } });
+  }
+
+  @Patch('me/price-alerts/:alertId/resume')
+  @UseGuards(JwtAccessGuard)
+  async resumePriceAlert(
+    @Req() request: AuthenticatedRequest,
+    @Param('alertId') alertId: string,
+  ) {
+    const result = await this.prisma.priceAlert.updateMany({
+      where: { id: alertId, userId: request.user.id, status: 'PAUSED' },
+      data: { status: 'ACTIVE' },
+    });
+    if (result.count === 0) throw new NotFoundException('Paused price alert was not found.');
+    return this.prisma.priceAlert.findFirst({ where: { id: alertId, userId: request.user.id } });
+  }
+
+  @Patch('me/price-alerts/:alertId/archive')
+  @UseGuards(JwtAccessGuard)
+  async archivePriceAlert(
+    @Req() request: AuthenticatedRequest,
+    @Param('alertId') alertId: string,
+  ) {
+    const result = await this.prisma.priceAlert.updateMany({
+      where: {
+        id: alertId,
+        userId: request.user.id,
+        status: { in: ['ACTIVE', 'PAUSED', 'TRIGGERED'] },
+      },
+      data: { status: 'ARCHIVED' },
+    });
+    if (result.count === 0) throw new NotFoundException('Archivable price alert was not found.');
+    return this.prisma.priceAlert.findFirst({ where: { id: alertId, userId: request.user.id } });
   }
 
   @Get('me/price-alerts')
