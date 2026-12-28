@@ -68,16 +68,35 @@ export class PriceIngestionController {
       throw new BadRequestException('Observation time cannot be in the future.');
     }
 
-    return this.prisma.priceObservation.create({
-      data: {
-        listingId: listing.id,
-        amount: body.amount,
-        currency: body.currency,
-        availability: body.availability?.trim(),
-        sourceLabel: body.sourceLabel.trim(),
-        observedAt,
-        ...(body.shippingAmount !== undefined ? { shippingAmount: body.shippingAmount } : {}),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const observation = await tx.priceObservation.create({
+        data: {
+          listingId: listing.id,
+          amount: body.amount,
+          currency: body.currency,
+          availability: body.availability?.trim(),
+          sourceLabel: body.sourceLabel.trim(),
+          observedAt,
+          ...(body.shippingAmount !== undefined ? { shippingAmount: body.shippingAmount } : {}),
+        },
+      });
+
+      // Trigger matching alerts atomically with the price observation.
+      // Notifications are intentionally handled by a separate delivery worker.
+      const triggeredAlerts = await tx.priceAlert.updateMany({
+        where: {
+          productVariantId: listing.productVariantId,
+          currency: body.currency,
+          status: 'ACTIVE',
+          targetAmount: { gte: body.amount },
+        },
+        data: { status: 'TRIGGERED' },
+      });
+
+      return {
+        observation,
+        alertsTriggered: triggeredAlerts.count,
+      };
     });
   }
 }
