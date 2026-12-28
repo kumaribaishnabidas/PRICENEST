@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.settings import settings
+from app.auth import router as auth_router
 
 app = FastAPI(
     title="PRICENEST API",
@@ -23,3 +24,5 @@ app.add_middleware(
 @app.get("/api/v1/health", tags=["operations"])
 async def health() -> dict[str, str]:
     return {"status": "ok", "service": "pricenest-api", "runtime": "python"}
+
+app.include_router(auth_router)
