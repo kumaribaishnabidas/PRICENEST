@@ -61,7 +61,7 @@ Operators can inspect possible duplicate catalogue records before approving a su
 
 - `GET /api/v1/integrations/operations/products/:productId/match-candidates?limit=100`
 - The limit must be an integer between 1 and 250.
-- The response includes a score and explicit evidence for each candidate. Exact GTIN matches score 100; exact MPN plus brand matches score 90; normalized product name plus brand matches score 75, or 80 when category also matches.
+- The response includes a score and explicit evidence for each candidate. Exact GTIN matches score 100; exact MPN plus brand matches score 90; normalized product name plus brand matches score 75, or 80 when category also matches. Two or more matching scalar variant attributes (string, number, or boolean) plus the same brand score 70. Nested attribute objects and arrays are ignored.
 - Candidates are suggestions for human review only. The endpoint never merges products, moves variants, or changes publication status.
 - Name-only matches are intentionally excluded to reduce false positives. The initial implementation uses deterministic exact normalized comparisons, not fuzzy or AI matching.
 - Candidate retrieval is bounded to the most recently created active or pending products within the requested limit. A candidate outside that window will not be considered.
