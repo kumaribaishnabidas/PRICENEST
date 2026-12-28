@@ -130,7 +130,7 @@ async def create_price_observation(
             ))
             await session.commit()
             return {"observation": _observation_json(existing), "duplicate": True,
-                    "alertsTriggered": 0, "notificationsQueued": 0}
+                    "alertsTriggered": alerts_triggered, "notificationsQueued": notifications_queued}
 
     observation = PriceObservation(
         id=secrets.token_urlsafe(18), listing_id=listing.id, amount=body.amount,
