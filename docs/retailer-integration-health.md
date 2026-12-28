@@ -65,3 +65,9 @@ Operators can inspect possible duplicate catalogue records before approving a su
 - Candidates are suggestions for human review only. The endpoint never merges products, moves variants, or changes publication status.
 - Name-only matches are intentionally excluded to reduce false positives. The initial implementation uses deterministic exact normalized comparisons, not fuzzy or AI matching.
 - Candidate retrieval is bounded to the most recently created active or pending products within the requested limit. A candidate outside that window will not be considered.
+
+## Operational review audit trail
+
+Successful product approval/rejection and retailer-listing verification/rejection decisions create an OperationsReviewAudit record in the same database transaction as the status update. Each record stores the entity type and ID, previous status, resulting status, and timestamp. Failed, stale, or repeated decisions do not create a success audit record.
+
+The audit currently records the system-level operations credential context rather than an individual operator identity. Do not treat it as a person-attributed audit trail until operator accounts and authenticated reviewer identities are introduced.
