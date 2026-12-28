@@ -278,6 +278,7 @@ export class ProductsController {
         variants: {
           include: {
             listings: {
+              where: { verificationStatus: 'VERIFIED', retailer: { status: 'ACTIVE' } },
               include: {
                 retailer: { select: { id: true, name: true, websiteUrl: true } },
                 observations: { orderBy: { observedAt: 'desc' }, take: 1 },
@@ -297,6 +298,8 @@ export class ProductsController {
     const listing = await this.prisma.retailerListing.findFirst({
       where: {
         id: listingId,
+        verificationStatus: 'VERIFIED',
+        retailer: { status: 'ACTIVE' },
         variant: { product: { status: 'ACTIVE' } },
       },
       select: { id: true },
@@ -343,6 +346,7 @@ export class ProductsController {
     const listings = await this.prisma.retailerListing.findMany({
       where: {
         productVariantId: variantId,
+        verificationStatus: 'VERIFIED',
         retailer: { status: 'ACTIVE' },
       },
       include: {
