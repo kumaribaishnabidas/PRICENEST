@@ -89,3 +89,36 @@ class PriceIngestionAudit(Base):
     external_observation_id: Mapped[str | None] = mapped_column("externalObservationId", String, nullable=True)
     outcome: Mapped[str] = mapped_column(SAEnum("ACCEPTED", "DUPLICATE", name="PriceIngestionOutcome"))
     created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
+
+
+class PriceAlert(Base):
+    __tablename__ = "PriceAlert"
+    __table_args__ = (Index("PriceAlert_userId_status_idx", "userId", "status"),)
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE"))
+    product_variant_id: Mapped[str] = mapped_column("productVariantId", ForeignKey("ProductVariant.id", ondelete="CASCADE"))
+    target_amount: Mapped[Decimal] = mapped_column("targetAmount", Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(SAEnum("ACTIVE", "PAUSED", "TRIGGERED", "ARCHIVED", name="AlertStatus"), default="ACTIVE")
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
+
+
+class AlertNotification(Base):
+    __tablename__ = "AlertNotification"
+    __table_args__ = (
+        UniqueConstraint("priceAlertId", name="AlertNotification_priceAlertId_key"),
+        Index("AlertNotification_status_createdAt_idx", "status", "createdAt"),
+        Index("AlertNotification_status_nextAttemptAt_idx", "status", "nextAttemptAt"),
+        Index("AlertNotification_status_lockedAt_idx", "status", "lockedAt"),
+    )
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE"))
+    price_alert_id: Mapped[str] = mapped_column("priceAlertId", ForeignKey("PriceAlert.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(SAEnum("PENDING", "PROCESSING", "SENT", "FAILED", name="NotificationDeliveryStatus"), default="PENDING")
+    attempts: Mapped[int] = mapped_column(default=0)
+    last_error: Mapped[str | None] = mapped_column("lastError", String, nullable=True)
+    next_attempt_at: Mapped[datetime | None] = mapped_column("nextAttemptAt", DateTime, nullable=True, server_default=func.now())
+    locked_at: Mapped[datetime | None] = mapped_column("lockedAt", DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", DateTime, server_default=func.now())
+    sent_at: Mapped[datetime | None] = mapped_column("sentAt", DateTime, nullable=True)
