@@ -152,6 +152,8 @@ model AlertNotification {
   status        NotificationDeliveryStatus @default(PENDING)
   attempts      Int                       @default(0)
   lastError     String?
+  nextAttemptAt DateTime?                 @default(now())
+  lockedAt      DateTime?
   createdAt     DateTime                  @default(now())
   updatedAt     DateTime                  @updatedAt
   sentAt        DateTime?
