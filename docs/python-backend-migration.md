@@ -6,34 +6,31 @@ The target backend is Python 3.12 with FastAPI, Pydantic v2, SQLAlchemy 2, Alemb
 
 ## Migration status
 
-The FastAPI service currently provides the application entry point, versioned health endpoint, typed settings, async SQLAlchemy engine/session factory, and an isolated Pytest/ruff CI workflow.
-
-The existing NestJS service remains the active feature-complete API during migration. It must not be removed or silently replaced until the FastAPI implementation has equivalent tested behavior for authentication and refresh-session revocation, product and variant catalogue, retailer listings and price ingestion, price history and comparison, product moderation and matching, wishlists, price alerts, alert evaluation, notification outbox, and delivery worker operations.
+The FastAPI service is an incremental implementation alongside the existing NestJS service. NestJS remains the active feature-complete API and must not be removed until equivalent behavior, database integration tests, and deployment checks are complete.
 
 ## Implemented FastAPI surface
-
-The initial Python service now includes:
 
 - GET /api/v1/health
 - POST /api/v1/auth/register
 - POST /api/v1/auth/login
 - POST /api/v1/auth/refresh
 - POST /api/v1/auth/logout
-- GET /api/v1/products with active-product search, case-insensitive name/brand/description matching, category filtering, bounded pagination, verified retailer listings, and the latest price observation per listing.
+- GET /api/v1/products with active-product search, category filtering, verified retailer listings, and latest observation per listing.
+- GET /api/v1/products/variants/{variant_id}/compare returns the exact variant, verified active-retailer offers, latest observations, currency-separated offer groups, delivered totals when shipping is known, observation age, and the 24-hour freshness flag.
 
-The catalogue read path uses SQLAlchemy mappings for existing User, RefreshSession, Product, ProductVariant, Retailer, RetailerListing, and PriceObservation tables. Wishlists, price alerts, ingestion, comparison detail, moderation, and notification delivery still run through the NestJS service.
+Price amounts remain decimal strings in JSON to avoid binary floating-point precision loss. Offers are sorted by delivered total only within their own currency group. If shipping is unknown, the displayed total equals the item price, matching the existing service behavior. The comparison endpoint is public, matching the existing client API.
+
+The Python models map existing User, RefreshSession, Product, ProductVariant, Retailer, RetailerListing, and PriceObservation tables. Price history, ingestion, moderation, product matching, wishlists, price alerts, alert evaluation, and notification delivery still run through NestJS.
 
 ## Migration sequence
 
-1. Establish Python service, configuration, health checks, linting, and tests.
+1. Establish the Python service, configuration, health checks, linting, and tests.
 2. Port SQLAlchemy models and Alembic migrations; verify schema compatibility against PostgreSQL.
-3. Port authentication, JWT rotation, Argon2 password hashing, and authorization.
-4. Port product, variant, retailer, listing, ingestion, history, comparison, moderation, and matching APIs.
-5. Port wishlists, alerts, transactional outbox, and notification worker with retry and idempotency guarantees.
-6. Run API contract tests and integration tests against PostgreSQL and Redis.
-7. Point the web client to the FastAPI API and verify end-to-end workflows.
-8. Only after parity and deployment verification, remove the NestJS/Prisma implementation.
+3. Port product detail, price history, retailer ingestion, moderation, matching, wishlists, alerts, and notification worker behavior.
+4. Run API contract and integration tests against PostgreSQL and Redis.
+5. Point web and mobile clients to FastAPI only after feature parity and end-to-end verification.
+6. Remove NestJS/Prisma only after parity and deployment verification.
 
 ## Data safety
 
-Do not run destructive schema changes during the code migration. Existing production data, if any, must be backed up and tested against a reversible migration plan. No production database migration or deployment is performed by this repository scaffold.
+No production database migration or deployment is performed by this repository scaffold. Do not run destructive schema changes during migration. Existing data must be backed up and validated against a reversible migration plan.
