@@ -77,13 +77,19 @@ The audit records the individual operator ID when a named operator makes the dec
 
 The operations API now accepts either the existing high-entropy `X-Price-Operations-Key` for machine-to-machine integrations or a normal PRICENEST access token for an individually provisioned operator. A bearer-token caller must have an active row in `OperationsOperator`; ordinary registered users are not automatically granted operations access.
 
-Operator provisioning is deliberately out-of-band: an administrator with controlled database access must create the operator row after verifying the user's account. For example:
+Initial bootstrap of the first `ADMIN` operator remains an out-of-band database operation after verifying the user's account. For example:
 
 ```sql
 INSERT INTO "OperationsOperator" ("id", "userId", "role", "active", "updatedAt")
 VALUES ('ops_<unique-id>', '<verified-user-id>', 'ADMIN', true, CURRENT_TIMESTAMP);
 ```
 
-Active `REVIEWER` and `ADMIN` operators can inspect and review pending products and listings. Only a named `ADMIN` operator authenticated with a bearer access token can read the operations review-audit trail. A named `REVIEWER` and a machine-to-machine caller using the shared operations key receive `403 Forbidden`. Machine-key callers retain access to the existing integration and review workflows, but cannot read the audit trail because the shared credential does not identify an accountable individual. Deactivate access by setting `active = false`; delete the row to revoke the operator assignment entirely. The access token remains subject to its normal expiry and refresh-session revocation.
+After bootstrap, a named `ADMIN` can manage assignments through these endpoints:
+
+- `GET /api/v1/integrations/operations/operators` — list operator identity, role, active state, and account display details.
+- `POST /api/v1/integrations/operations/operators` — create an assignment with `{ "userId": "<existing-user-id>", "role": "REVIEWER" }` or `ADMIN`; assignments start active. Unknown user IDs return `404`, and existing assignments return `409`.
+- `PATCH /api/v1/integrations/operations/operators/:userId` — update `role`, `active`, or both. At least one field is required. Set `active` to `false` to revoke API access without deleting the assignment.
+
+These management routes require a named `ADMIN` bearer-token session; machine-key callers and `REVIEWER` operators receive `403 Forbidden`. Active `REVIEWER` and `ADMIN` operators can inspect and review pending products and listings. Only a named `ADMIN` operator authenticated with a bearer access token can read the operations review-audit trail. A named `REVIEWER` and a machine-to-machine caller using the shared operations key receive `403 Forbidden` for audit history. Machine-key callers retain access to the existing integration and review workflows, but cannot manage operators or read the audit trail because the shared credential does not identify an accountable individual. The access token remains subject to its normal expiry and refresh-session revocation.
 
 Product and retailer-listing review audit entries now include nullable `actorUserId`. A decision made with a named operator's bearer token records that user's ID. A machine-key decision has a null actor because a shared credential cannot reliably identify a person. Audit history returns the actor ID for attribution; clients can resolve the user's display details through an appropriately authorized user-management interface. This change does not expose passwords, token values, or shared credentials.
