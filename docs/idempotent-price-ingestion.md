@@ -39,6 +39,10 @@ For a newly accepted event, the response includes `duplicate: false`, the stored
 
 If a provider does not supply `externalObservationId`, the request remains append-only and retries can create another observation. Providers should therefore send a stable identifier and reuse it for every retry of the same source event.
 
+## Ingestion audit trail
+
+Every accepted observation writes an `ACCEPTED` audit row in the same database transaction as the observation and alert evaluation. A retry that matches an existing provider event writes a `DUPLICATE` audit row and returns the existing observation without evaluating alerts again. Audit rows retain the retailer, listing, provider event identifier (when supplied), outcome, and timestamp. They do not store credential values, request headers, or submitted secrets. The records are append-only at the application level and indexed by retailer and listing for operational review. Authentication failures are rejected by the guard before the ingestion controller and are not recorded in this table.
+
 ## Operational notes
 
 - Provider credentials are retailer-scoped, but they are environment-managed rather than issued through a public credential-management API.
