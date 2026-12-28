@@ -62,7 +62,7 @@ export class PriceIngestionController {
   ) {
     const listing = await this.prisma.retailerListing.findUnique({
       where: { id: listingId },
-      select: { id: true, currency: true, productVariantId: true },
+      select: { id: true, retailerId: true, currency: true, productVariantId: true },
     });
     if (!listing) throw new NotFoundException('Retailer listing was not found.');
 
@@ -86,7 +86,17 @@ export class PriceIngestionController {
           externalObservationId: externalObservationId,
         },
       });
-      if (existing) return { observation: existing, duplicate: true, alertsTriggered: 0, notificationsQueued: 0 };
+      if (existing) {
+        await this.prisma.priceIngestionAudit.create({
+          data: {
+            retailerId: listing.retailerId,
+            listingId: listing.id,
+            externalObservationId,
+            outcome: 'DUPLICATE',
+          },
+        });
+        return { observation: existing, duplicate: true, alertsTriggered: 0, notificationsQueued: 0 };
+      }
     }
 
     try {
@@ -101,6 +111,15 @@ export class PriceIngestionController {
           observedAt,
           ...(body.shippingAmount !== undefined ? { shippingAmount: body.shippingAmount } : {}),
           ...(externalObservationId ? { externalObservationId: externalObservationId } : {}),
+        },
+      });
+
+      await tx.priceIngestionAudit.create({
+        data: {
+          retailerId: listing.retailerId,
+          listingId: listing.id,
+          externalObservationId,
+          outcome: 'ACCEPTED',
         },
       });
 
@@ -151,6 +170,14 @@ export class PriceIngestionController {
           },
         });
         if (existing) {
+          await this.prisma.priceIngestionAudit.create({
+            data: {
+              retailerId: listing.retailerId,
+              listingId: listing.id,
+              externalObservationId,
+              outcome: 'DUPLICATE',
+            },
+          });
           return { observation: existing, duplicate: true, alertsTriggered: 0, notificationsQueued: 0 };
         }
       }
