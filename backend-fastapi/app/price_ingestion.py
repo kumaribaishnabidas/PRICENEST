@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import secrets
+import os
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -72,8 +73,8 @@ async def _authorize(listing_id: str, supplied_key: str | None, session: AsyncSe
         raise HTTPException(status_code=401, detail="Price ingestion credentials are invalid.")
     current_name = _retailer_key_name(retailer.id)
     configured = [
-        __import__("os").environ.get(current_name),
-        __import__("os").environ.get(f"{current_name}_PREVIOUS"),
+        os.environ.get(current_name),
+        os.environ.get(f"{current_name}_PREVIOUS"),
     ]
     if settings.price_ingestion_allow_legacy_shared_key:
         configured.append(settings.price_ingestion_api_key)
