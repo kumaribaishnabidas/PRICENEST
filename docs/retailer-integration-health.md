@@ -31,7 +31,7 @@ Product submissions created through `POST /api/v1/products` remain in `NEEDS_REV
 
 These operational endpoints use the same dedicated `X-Price-Operations-Key` credential described above:
 
-- `GET /api/v1/integrations/operations/products/pending-review?limit=50` — lists pending products and their submitted variants. The limit is between 1 and 100.
+- `GET /api/v1/integrations/operations/products/pending-review?limit=50` — lists pending products and their submitted variants. The limit is between 1 and 100; an invalid value returns `400 Bad Request`.
 - `PATCH /api/v1/integrations/operations/products/:productId/review` — approves or rejects a pending product.
 
 Example approval request body:
