@@ -9,7 +9,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { Prisma } from '@prisma/client';
+import { IsObject, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { JwtAccessGuard } from '../auth/jwt-access.guard';
 import { PrismaService } from '../prisma/prisma.service';
 
