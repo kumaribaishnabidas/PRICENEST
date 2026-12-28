@@ -5,7 +5,7 @@ This checklist is not a certification. Mark items complete only with code and te
 - [x] Named operator identity and active-state checks exist.
 - [x] Sensitive operator audit history requires a named ADMIN.
 - [x] Machine integration key is separate from named operator credentials.
-- [ ] Rate-limit login, registration, ingestion, and operator endpoints.
+- [x] Add global in-memory API rate limiting plus stricter registration, login, refresh and price-ingestion limits. Multi-instance shared-store limiting remains open.
 - [ ] Add automated ownership tests for every wishlist, alert, and notification route.
 - [ ] Review JWT issuer, audience, expiry, rotation, and secret management.
 ## Input and integration security
@@ -21,7 +21,7 @@ This checklist is not a certification. Mark items complete only with code and te
 ## API and browser controls
 - [x] API adds baseline security headers including nosniff, frame denial, referrer policy, permissions policy, and a restrictive API content policy.
 - [x] CORS uses an exact comma-separated origin allowlist from CORS_ORIGINS; wildcard credentials are not enabled.
-- [ ] Add shared-store rate limiting before multi-instance deployment.
+- [ ] Replace in-memory throttling with a shared Redis-backed store before multi-instance deployment.
 - [ ] Disable debug mode and return generic internal errors in production.
 - [ ] Protect or disable interactive API docs in production as appropriate.
 - [ ] Verify TLS and trusted proxy configuration.
