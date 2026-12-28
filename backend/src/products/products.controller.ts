@@ -108,6 +108,72 @@ export class ProductsController {
     });
   }
 
+  /**
+   * Compare the latest known observation for each active retailer listing
+   * of one exact product variant. Prices are never mixed across currencies.
+   */
+  @Get('variants/:variantId/compare')
+  async compareVariant(@Param('variantId') variantId: string) {
+    const variant = await this.prisma.productVariant.findFirst({
+      where: { id: variantId, product: { status: 'ACTIVE' } },
+      select: {
+        id: true,
+        sku: true,
+        gtin: true,
+        mpn: true,
+        attributes: true,
+        product: { select: { id: true, name: true, brand: true } },
+      },
+    });
+    if (!variant) throw new NotFoundException('Active product variant was not found.');
+
+    const listings = await this.prisma.retailerListing.findMany({
+      where: {
+        productVariantId: variantId,
+        retailer: { status: 'ACTIVE' },
+      },
+      include: {
+        retailer: { select: { id: true, name: true, websiteUrl: true } },
+        observations: { orderBy: { observedAt: 'desc' }, take: 1 },
+      },
+    });
+
+    const now = Date.now();
+    const comparisons = listings
+      .filter((listing) => listing.observations.length > 0)
+      .map((listing) => {
+        const latest = listing.observations[0];
+        const ageMs = now - latest.observedAt.getTime();
+        return {
+          listingId: listing.id,
+          retailer: listing.retailer,
+          productUrl: listing.productUrl,
+          titleAtSource: listing.titleAtSource,
+          currency: latest.currency,
+          amount: latest.amount,
+          shippingAmount: latest.shippingAmount,
+          availability: latest.availability,
+          sourceLabel: latest.sourceLabel,
+          observedAt: latest.observedAt,
+          collectedAt: latest.collectedAt,
+          isFresh: ageMs <= 24 * 60 * 60 * 1000,
+        };
+      });
+
+    const currencies = [...new Set(comparisons.map((item) => item.currency))];
+    return {
+      variant,
+      freshnessThresholdHours: 24,
+      currencyGroups: currencies.map((currency) => ({
+        currency,
+        offers: comparisons
+          .filter((item) => item.currency === currency)
+          .sort((a, b) => Number(a.amount) - Number(b.amount)),
+      })),
+      listingsWithoutObservations: listings.length - comparisons.length,
+    };
+  }
+
   @Get(':id')
   async getOne(@Param('id') id: string) {
     const product = await this.prisma.product.findFirst({
