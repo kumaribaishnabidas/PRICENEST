@@ -1,6 +1,5 @@
 from decimal import Decimal
 from uuid import uuid4
-from datetime import datetime, timezone
 
 import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException
