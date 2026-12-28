@@ -58,9 +58,21 @@ The target must be a positive amount with at most two decimal places. Currency m
 
 `GET /api/v1/products/me/price-alerts`
 
-## Current scope and next implementation step
+## Alert evaluation
 
-These endpoints persist customer intent in PostgreSQL and enforce ownership at the API boundary. They do not yet evaluate alerts, send notifications, or pause/archive alerts. Alert evaluation should compare the target against fresh observations for the exact variant and currency, then enqueue notifications through the worker rather than sending messages inside an HTTP request.
+When a provider submits a new price observation through
+`POST /api/v1/integrations/price-observations/:listingId`, PRICENEST evaluates
+active alerts for that exact product variant and currency in the same database
+transaction as the observation insert.
+
+An alert is marked `TRIGGERED` when the observed amount is less than or equal
+to its target amount. The ingestion response includes `alertsTriggered`, the
+number of alerts transitioned by that observation.
+
+This is database state evaluation only. Notification delivery, retry handling,
+and alert pause/archive endpoints are not implemented yet. A separate worker
+should own delivery so a provider ingestion request does not depend on an
+external messaging service.
 
 ## Error responses
 
