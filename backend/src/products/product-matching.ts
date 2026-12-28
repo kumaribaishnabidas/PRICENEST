@@ -38,15 +38,16 @@ function normalizedAttributeValue(value: unknown): string | null {
 
 function matchingAttributeCount(left?: Record<string, unknown> | null, right?: Record<string, unknown> | null): number {
   if (!left || !right) return 0;
+  const rightAttributes = new Map(
+    Object.entries(right).map(([key, value]) => [normalize(key), normalizedAttributeValue(value)]),
+  );
   let matches = 0;
   for (const [key, value] of Object.entries(left)) {
     const normalizedKey = normalize(key);
     const leftValue = normalizedAttributeValue(value);
-    if (!normalizedKey || leftValue === null || !(normalizedKey in Object.fromEntries(
-      Object.entries(right).map(([rightKey, rightValue]) => [normalize(rightKey), rightValue]),
-    ))) continue;
-    const rightEntry = Object.entries(right).find(([rightKey]) => normalize(rightKey) === normalizedKey);
-    if (rightEntry && leftValue === normalizedAttributeValue(rightEntry[1])) matches += 1;
+    if (normalizedKey && leftValue !== null && rightAttributes.get(normalizedKey) === leftValue) {
+      matches += 1;
+    }
   }
   return matches;
 }
