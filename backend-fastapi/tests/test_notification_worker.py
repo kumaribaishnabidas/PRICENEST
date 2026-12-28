@@ -1,6 +1,6 @@
 import pytest
 
-from app.notification_worker import _webhook_config
+from app.notification_worker import _retry_delay_seconds, _webhook_config
 
 
 def test_webhook_requires_credentials(monkeypatch):
@@ -24,3 +24,15 @@ def test_webhook_accepts_https(monkeypatch):
         "https://example.com/hook",
         "test-token",
     )
+
+
+
+def test_retry_delay_is_exponential_and_bounded():
+    assert [_retry_delay_seconds(attempt) for attempt in range(1, 7)] == [
+        30, 60, 120, 240, 480, 960
+    ]
+    assert _retry_delay_seconds(20) == 3600
+
+
+def test_retry_delay_does_not_go_below_first_attempt():
+    assert _retry_delay_seconds(0) == 30
