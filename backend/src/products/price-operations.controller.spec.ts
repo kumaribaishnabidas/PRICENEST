@@ -257,7 +257,9 @@ describe('PriceOperationsController', () => {
     const request = { operationsActor: { userId: 'admin-1', role: 'ADMIN' as const } };
     prisma.operationsReviewAudit.findMany.mockResolvedValue([]);
     await expect(controller.reviewAudits(request as never)).resolves.toEqual([]);
-    expect(prisma.operationsReviewAudit.findMany).toHaveBeenCalled();
+    expect(prisma.operationsReviewAudit.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      select: expect.objectContaining({ actorUserId: true }),
+    }));
   });
 
   it('publishes a product only when it is awaiting review', async () => {
