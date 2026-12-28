@@ -14,7 +14,7 @@ This is an evidence-based checklist, not a claim of launch readiness. A checked 
 - [ ] Price-alert creation, pause/resume/archive and notification status screens.
 - [ ] Retailer operations and product/listing moderation interface.
 - [ ] Reusable data table with filtering, sorting, pagination and bulk actions.
-- [ ] Command palette and keyboard shortcuts.
+- [x] Command palette (Ctrl/Cmd+K) and keyboard shortcuts.
 - [ ] Autosave only for future editable preferences/notes where appropriate.
 - [ ] Onboarding and wishlist setup completion.
 - [ ] Verify forms, keyboard navigation, contrast and screen-reader announcements.
@@ -60,7 +60,7 @@ This is an evidence-based checklist, not a claim of launch readiness. A checked 
 | Optimistic updates | Not yet; mutations wait for server confirmation |
 | Skeleton loaders | Add to catalogue loading |
 | Command palette | Planned |
-| Persistent sidebar | Desktop baseline exists; mobile navigation needs completion |
+| Persistent sidebar | Desktop sidebar and compact mobile navigation are implemented; device-level verification remains open |
 | Loading, empty and error states | Initial catalogue coverage |
 | Autosave | Not currently applicable |
 | Debouncing / throttling | Debounced product search to implement |
