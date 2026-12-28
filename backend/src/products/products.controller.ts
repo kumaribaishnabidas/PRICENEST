@@ -22,7 +22,7 @@ class CreateProductVariantDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\\d{8,14}$/)
+  @Matches(/^\d{8,14}$/)
   gtin?: string;
 
   @IsOptional()
