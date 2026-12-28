@@ -62,6 +62,9 @@ No license has been selected yet. Until a license is added, standard copyright a
 
 - [Product, technical and UX specification](docs/product-and-ux-spec.md)
 - [Security hardening checklist](docs/security-hardening-checklist.md)
+- [API rate limiting](docs/api-rate-limiting.md)
+- [Design, UX and launch standards](docs/design-and-launch-standards.md)
+- [Launch readiness checklist](docs/launch-readiness-checklist.md)
 - [AI-assisted maintenance and cleanup prompt](docs/ai-assisted-maintenance.md)
 
 The web client now includes a working sign-in/registration flow, catalogue search, and verified-offer display backed by the API. The mobile client remains planned. Configure CORS_ORIGINS to include the web origin before local browser use.
