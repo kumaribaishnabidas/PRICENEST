@@ -243,6 +243,7 @@ export class PriceOperationsController {
       take: limit,
       select: {
         id: true,
+        actorUserId: true,
         entityType: true,
         entityId: true,
         previousStatus: true,
