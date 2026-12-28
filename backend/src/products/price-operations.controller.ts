@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Query, UseGuards } from '@nestjs/common';
 import { IsIn, IsString } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { PriceOperationsGuard } from './price-operations.guard';
@@ -19,7 +19,7 @@ export class PriceOperationsController {
   async pendingProducts(@Query('limit') limitValue?: string) {
     const limit = limitValue === undefined ? 50 : Number(limitValue);
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
-      throw new ConflictException('limit must be an integer between 1 and 100.');
+      throw new BadRequestException('limit must be an integer between 1 and 100.');
     }
     return this.prisma.product.findMany({
       where: { status: 'NEEDS_REVIEW' },
