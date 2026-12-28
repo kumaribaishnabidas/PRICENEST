@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { PriceIngestionController } from './price-ingestion.controller';
 
 describe('PriceIngestionController', () => {
@@ -43,6 +43,7 @@ describe('PriceIngestionController', () => {
       retailerId: 'retailer-1',
       currency: 'INR',
       productVariantId: 'variant-1',
+      verificationStatus: 'VERIFIED',
     });
 
     const result = await controller.create('listing-1', body);
@@ -89,6 +90,15 @@ describe('PriceIngestionController', () => {
       notificationsQueued: 2,
       duplicate: false,
     });
+  });
+
+  it('rejects price ingestion for a listing that has not been verified', async () => {
+    prisma.retailerListing.findUnique.mockResolvedValue({
+      id: 'listing-1', retailerId: 'retailer-1', currency: 'INR',
+      productVariantId: 'variant-1', verificationStatus: 'PENDING',
+    });
+    await expect(controller.create('listing-1', body)).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('rejects an observation whose currency differs from the listing', async () => {
