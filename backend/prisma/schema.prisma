@@ -161,6 +161,8 @@ model AlertNotification {
   priceAlert    PriceAlert                @relation(fields: [priceAlertId], references: [id], onDelete: Cascade)
 
   @@index([status, createdAt])
+  @@index([status, nextAttemptAt])
+  @@index([status, lockedAt])
 }
 
 model RefreshSession {
