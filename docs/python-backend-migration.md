@@ -18,6 +18,9 @@ After a newly accepted observation, matching ACTIVE alerts for the exact product
 
 ## PostgreSQL integration testing
 
+The PostgreSQL suite also exercises the FastAPI ingestion HTTP endpoint with a retailer-scoped key. It verifies that an accepted observation triggers a matching alert and queues exactly one durable notification, while replaying the same external observation ID is idempotent and does not create a second alert or notification.
+
+
 PostgreSQL integration coverage now runs in CI against an isolated PostgreSQL 16 service database. The integration test creates the mapped schema, writes a product, variant, retailer listing, price observation, alert, notification, and ingestion audit, then verifies persisted price and outbox records. This validates the mapped metadata and basic relational round-trip in a clean database; it is not yet a comparison against a restored production database or a proof that all legacy migrations are compatible.
 
 ## Migration safeguards
