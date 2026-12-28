@@ -110,10 +110,13 @@ export class AuthService {
     });
     if (!session) throw new UnauthorizedException('Refresh session is no longer active.');
 
-    await this.prisma.refreshSession.update({
-      where: { id: session.id },
+    const revoked = await this.prisma.refreshSession.updateMany({
+      where: { id: session.id, tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
       data: { revokedAt: new Date() },
     });
+    if (revoked.count !== 1) {
+      throw new UnauthorizedException('Refresh session has already been used or revoked.');
+    }
 
     const tokens = await this.issueTokens(session.user);
     return tokens;
