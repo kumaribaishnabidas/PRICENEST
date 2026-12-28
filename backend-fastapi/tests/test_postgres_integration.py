@@ -223,6 +223,7 @@ async def test_price_ingestion_api_triggers_alert_once_and_queues_notification(
 
 @pytest.mark.asyncio
 async def test_public_product_detail_comparison_and_history(postgres_session):
+    from datetime import timedelta
     from httpx import ASGITransport, AsyncClient
 
     from app.database import get_session
@@ -252,7 +253,7 @@ async def test_public_product_detail_comparison_and_history(postgres_session):
     session.add_all([
         PriceObservation(
             id=str(uuid4()), listing_id=listing_id, amount=Decimal("4999.00"),
-            currency="INR", source_label="integration-test", observed_at=now,
+            currency="INR", source_label="integration-test", observed_at=now - timedelta(days=1),
             shipping_amount=Decimal("100.00"), external_observation_id="headphones-old",
         ),
         PriceObservation(
