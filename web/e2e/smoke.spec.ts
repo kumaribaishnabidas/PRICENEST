@@ -25,7 +25,7 @@ test('sign in, search the catalogue and save a product to a wishlist', async ({ 
   await page.getByRole('button',{name:'Save to wishlist'}).click();
   await expect(page.getByText('Product saved to your wishlist.')).toBeVisible();
   expect(saved).toBe(true);
-  await page.getByRole('link',{name:'FAQ'}).click();
+  await page.getByRole('navigation').getByRole('link',{name:'FAQ'}).click();
   await expect(page.getByRole('heading',{name:'Frequently asked questions'})).toBeVisible();
   await page.goto('/terms');
   await expect(page.getByRole('heading',{name:'Terms of service'})).toBeVisible();
