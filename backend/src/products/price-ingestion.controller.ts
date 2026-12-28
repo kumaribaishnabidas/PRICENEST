@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { IsDateString, IsNumber, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { Prisma } from '@prisma/client';
+import { Throttle } from '@nestjs/throttler';
 import { PrismaService } from '../prisma/prisma.service';
 import { PriceIngestionGuard } from './price-ingestion.guard';
 
@@ -57,6 +58,7 @@ export class PriceIngestionController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Post(':listingId')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async create(
     @Param('listingId') listingId: string,
     @Body() body: CreatePriceObservationDto,
