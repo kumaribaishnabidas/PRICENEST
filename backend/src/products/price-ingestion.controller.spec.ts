@@ -3,12 +3,13 @@ import { PriceIngestionController } from './price-ingestion.controller';
 
 describe('PriceIngestionController', () => {
   const tx = {
-    priceObservation: { create: jest.fn(), findFirst: jest.fn() },
+    priceObservation: { create: jest.fn() },
     priceAlert: { findMany: jest.fn(), updateMany: jest.fn() },
     alertNotification: { createMany: jest.fn() },
   };
   const prisma = {
     retailerListing: { findUnique: jest.fn() },
+    priceObservation: { findFirst: jest.fn() },
     $transaction: jest.fn(),
   };
   const controller = new PriceIngestionController(prisma as never);
@@ -93,6 +94,7 @@ describe('PriceIngestionController', () => {
     await expect(controller.create('missing', body)).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
+
   it('returns an existing observation for a repeated provider observation ID without triggering alerts again', async () => {
     prisma.retailerListing.findUnique.mockResolvedValue({
       id: 'listing-1',
@@ -147,5 +149,4 @@ describe('PriceIngestionController', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
-
 });
