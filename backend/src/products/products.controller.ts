@@ -2,14 +2,14 @@ import {
   Body,
   Controller,
   Get,
+  NotFoundException,
   Param,
   Post,
   Query,
-  Req,
   UseGuards,
 } from '@nestjs/common';
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
-import { JwtAccessGuard, AuthenticatedRequest } from '../auth/jwt-access.guard';
+import { JwtAccessGuard } from '../auth/jwt-access.guard';
 import { PrismaService } from '../prisma/prisma.service';
 
 class CreateProductDto {
@@ -76,33 +76,23 @@ export class ProductsController {
     });
   }
 
-  @Get(':id')
-  async getOne(@Param('id') id: string) {
-    return this.prisma.product.findFirst({
-      where: { id, status: 'ACTIVE' },
-      include: {
-        variants: {
-          include: {
-            listings: {
-              include: {
-                retailer: { select: { id: true, name: true, websiteUrl: true } },
-                observations: { orderBy: { observedAt: 'desc' }, take: 20 },
-              },
-            },
-          },
-        },
-      },
-    });
-  }
-
   @Get('listings/:listingId/history')
   async priceHistory(
     @Param('listingId') listingId: string,
     @Query('limit') limit?: string,
   ) {
+    const listing = await this.prisma.retailerListing.findFirst({
+      where: {
+        id: listingId,
+        variant: { product: { status: 'ACTIVE' } },
+      },
+      select: { id: true },
+    });
+    if (!listing) throw new NotFoundException('Product listing was not found.');
+
     const take = Math.min(Math.max(Number(limit) || 30, 1), 100);
     return this.prisma.priceObservation.findMany({
-      where: { listingId },
+      where: { listingId: listing.id },
       orderBy: { observedAt: 'desc' },
       take,
       select: {
@@ -118,9 +108,30 @@ export class ProductsController {
     });
   }
 
+  @Get(':id')
+  async getOne(@Param('id') id: string) {
+    const product = await this.prisma.product.findFirst({
+      where: { id, status: 'ACTIVE' },
+      include: {
+        variants: {
+          include: {
+            listings: {
+              include: {
+                retailer: { select: { id: true, name: true, websiteUrl: true } },
+                observations: { orderBy: { observedAt: 'desc' }, take: 20 },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!product) throw new NotFoundException('Product was not found.');
+    return product;
+  }
+
   @Post()
   @UseGuards(JwtAccessGuard)
-  async create(@Body() body: CreateProductDto, @Req() req: AuthenticatedRequest) {
+  async create(@Body() body: CreateProductDto) {
     return this.prisma.product.create({
       data: {
         name: body.name.trim(),
