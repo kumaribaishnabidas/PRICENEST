@@ -203,11 +203,18 @@ export class PriceOperationsController {
     const cursorRecord = cursor
       ? await this.prisma.operationsReviewAudit.findUnique({
           where: { id: cursor },
-          select: { id: true, createdAt: true },
+          select: { id: true, createdAt: true, entityType: true, entityId: true },
         })
       : null;
     if (cursor && !cursorRecord) {
       throw new BadRequestException('cursor does not identify an existing review audit record.');
+    }
+    if (
+      cursorRecord &&
+      ((entityTypeValue && cursorRecord.entityType !== entityTypeValue) ||
+        (entityId && cursorRecord.entityId !== entityId))
+    ) {
+      throw new BadRequestException('cursor does not belong to the requested audit filter.');
     }
     return this.prisma.operationsReviewAudit.findMany({
       where: {
