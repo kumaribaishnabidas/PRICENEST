@@ -30,7 +30,7 @@ npm run build
 npm run start:worker
 ```
 
-Run the API separately with `npm run start:prod` or the deployment's API
+Run the API separately with `npm run start` or the deployment's API
 start command. The worker is a separate process and can be scaled independently.
 
 ## Delivery behaviour
