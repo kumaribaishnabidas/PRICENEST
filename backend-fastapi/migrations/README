@@ -1,0 +1,1 @@
+Alembic migration scripts will be added here as SQLAlchemy models are ported. Do not generate or apply production migrations until the existing PostgreSQL schema has been reconciled.
