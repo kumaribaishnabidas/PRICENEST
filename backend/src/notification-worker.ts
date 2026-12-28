@@ -137,7 +137,17 @@ async function main(): Promise<void> {
         await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
         continue;
       }
-      await Promise.all(batch.map((item) => deliver(item.id, item.attempts, webhook)));
+      await Promise.all(batch.map(async (item) => {
+        try {
+          await deliver(item.id, item.attempts, webhook);
+        } catch (error) {
+          // Leave the row leased; the stale-lease recovery path will retry it.
+          console.error(
+            `Notification processing failed for record ${item.id}:`,
+            error instanceof Error ? error.message : 'Unknown processing error.',
+          );
+        }
+      }));
     }
   } finally {
     await prisma.$disconnect();
