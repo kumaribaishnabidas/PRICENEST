@@ -26,7 +26,7 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 def _encode(payload: dict, secret: str, expires: timedelta) -> str:
-    now = _db_now()
+    now = datetime.now(timezone.utc)
     return jwt.encode({**payload, "iat": now, "exp": now + expires}, secret, algorithm=settings.jwt_algorithm)
 
 async def _issue_tokens(session: AsyncSession, user: User) -> dict:
