@@ -47,3 +47,14 @@ test('account workspace loads wishlists, alerts and notification delivery', asyn
   await expect(page.getByText('INR 90')).toBeVisible();
   await expect(page.getByText('PENDING')).toBeVisible();
 });
+
+test('product detail compares verified offers and displays price history', async ({ page }) => {
+  await page.route('**/api/v1/products/product-1', route => route.fulfill({json:{...product,variants:[{id:'variant-1',sku:'NB-01',listings:[{id:'listing-1',productUrl:'https://retailer.example.test/item',titleAtSource:'Field Notebook',retailer:{id:'retailer-1',name:'Verified Books'},observations:[{id:'obs-1',amount:'100',currency:'INR',shippingAmount:'10',observedAt:'2026-12-28T10:00:00.000Z'}]}]}]}}));
+  await page.route('**/api/v1/products/variants/variant-1/compare', route => route.fulfill({json:{variant:{id:'variant-1',sku:'NB-01'},listingsWithoutObservations:0,currencyGroups:[{currency:'INR',offers:[{listingId:'listing-1',retailer:{name:'Verified Books'},productUrl:'https://retailer.example.test/item',currency:'INR',amount:'100',shippingAmount:'10',totalAmount:'110',observedAt:'2026-12-28T10:00:00.000Z',ageMinutes:15,isFresh:true}]}]}}));
+  await page.route('**/api/v1/products/listings/listing-1/history?*', route => route.fulfill({json:[{id:'obs-1',amount:'100',currency:'INR',shippingAmount:'10',observedAt:'2026-12-28T10:00:00.000Z'}]}));
+  await page.goto('/products/product-1');
+  await expect(page.getByRole('heading',{name:'Field Notebook'})).toBeVisible();
+  await expect(page.getByText('Verified Books')).toBeVisible();
+  await expect(page.getByText('₹110.00')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Price history'})).toBeVisible();
+});
