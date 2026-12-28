@@ -4,7 +4,19 @@ Provider integrations submit observations through:
 
 `POST /api/v1/integrations/price-observations/:listingId`
 
-The route requires the configured `X-Price-Ingestion-Key`. Requests must use the listing's configured currency and a non-future `observedAt` timestamp.
+The route requires the `X-Price-Ingestion-Key` header. Requests must use the listing's configured currency and a non-future `observedAt` timestamp.
+
+## Retailer-scoped ingestion credentials
+
+Each retailer must have a distinct high-entropy credential configured in the backend environment. The environment variable name is derived from the retailer ID:
+
+`PRICE_INGESTION_API_KEY_<NORMALIZED_RETAILER_ID>`
+
+Normalize the retailer ID by converting it to uppercase and replacing every character other than A-Z or 0-9 with an underscore. For example, retailer ID `retailer-abc123` uses `PRICE_INGESTION_API_KEY_RETAILER_ABC123`.
+
+Generate a random credential with at least 32 bytes of entropy, deliver it to that retailer through a secure channel, and store it in the deployment secret manager. Do not commit credentials to source control or place them in client-side applications. A credential is accepted only for listings belonging to its retailer. Paused or disabled retailers cannot submit observations.
+
+For a controlled migration from the former shared credential, set `PRICE_INGESTION_ALLOW_LEGACY_SHARED_KEY=true` and retain `PRICE_INGESTION_API_KEY` temporarily. The shared credential is disabled by default and should be removed after all providers receive retailer-scoped credentials. Do not enable this compatibility flag in a new deployment.
 
 ## Provider event identity
 
@@ -29,7 +41,8 @@ If a provider does not supply `externalObservationId`, the request remains appen
 
 ## Operational notes
 
-- The idempotency key is not a replacement for provider authentication; the ingestion credential remains required.
+- Provider credentials are retailer-scoped, but they are environment-managed rather than issued through a public credential-management API.
+- Rotate a retailer credential by replacing its environment secret and restarting or redeploying the backend. The previous credential stops working once the old value is removed.
 - Use a distinct provider event ID for each genuinely new observation.
 - Do not generate a fresh random event ID for each retry.
 - Database uniqueness protects concurrent retries from inserting duplicate records.
