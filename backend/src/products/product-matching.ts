@@ -1,7 +1,7 @@
 export interface MatchVariant {
   gtin?: string | null;
   mpn?: string | null;
-  attributes?: Record<string, unknown> | null;
+  attributes?: unknown;
 }
 
 export interface MatchProduct {
@@ -22,7 +22,7 @@ export interface ProductMatchCandidate {
 
 function normalize(value?: string | null): string {
   return (value ?? '').normalize('NFKC').trim().toLocaleLowerCase('en-US')
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ').replace(/\\s+/g, ' ');
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ');
 }
 
 function normalizedIdentifier(value?: string | null): string {
@@ -36,13 +36,15 @@ function normalizedAttributeValue(value: unknown): string | null {
   return null;
 }
 
-function matchingAttributeCount(left?: Record<string, unknown> | null, right?: Record<string, unknown> | null): number {
-  if (!left || !right) return 0;
+function matchingAttributeCount(left?: unknown, right?: unknown): number {
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) || Array.isArray(right)) return 0;
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
   const rightAttributes = new Map(
-    Object.entries(right).map(([key, value]) => [normalize(key), normalizedAttributeValue(value)]),
+    Object.entries(rightRecord).map(([key, value]) => [normalize(key), normalizedAttributeValue(value)]),
   );
   let matches = 0;
-  for (const [key, value] of Object.entries(left)) {
+  for (const [key, value] of Object.entries(leftRecord)) {
     const normalizedKey = normalize(key);
     const leftValue = normalizedAttributeValue(value);
     if (normalizedKey && leftValue !== null && rightAttributes.get(normalizedKey) === leftValue) {
