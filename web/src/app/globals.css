@@ -16,3 +16,8 @@ nav{display:flex;flex-direction:column}.palette-backdrop{position:fixed;inset:0;
 .version-choice span,.version-choice small,.small-row{font-size:10px;color:var(--muted);overflow-wrap:anywhere}.version-choice.selected{border-color:var(--accent);background:#e9ede6}
 .button-link{display:inline-flex;align-items:center;border:1px solid #aeb5aa;padding:8px 12px;font-size:11px;text-decoration:none}.review-columns{grid-template-columns:repeat(2,minmax(0,1fr))}code{font-family:var(--mono);font-size:10px;overflow-wrap:anywhere}
 @media(max-width:900px){.review-columns{grid-template-columns:1fr}}
+
+
+/* Product detail and price history */
+.table-wrap{overflow-x:auto;margin-top:12px}.data-table{width:100%;border-collapse:collapse;font-size:11px;min-width:760px}.data-table th,.data-table td{padding:10px 9px;border-bottom:1px solid #d8d9d1;text-align:left;vertical-align:top}.data-table th{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}.data-table a,.text-link{color:var(--accent);font-size:11px;font-weight:700}
+.history-bars{height:150px;display:flex;align-items:flex-end;gap:5px;padding:10px 2px;border-bottom:1px solid #bfc2b7;overflow-x:auto}.history-bar{height:100%;min-width:24px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;flex:1}.history-bar span{display:block;width:100%;min-height:4px;background:#7b8b78}.history-bar small{font-size:8px;color:var(--muted);white-space:nowrap;transform:rotate(-35deg);transform-origin:top center}.history-summary{display:flex;justify-content:space-between;gap:10px;font-size:10px;color:var(--muted);margin-top:12px}
