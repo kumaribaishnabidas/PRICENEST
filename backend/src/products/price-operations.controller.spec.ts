@@ -4,6 +4,7 @@ import { PriceOperationsController } from './price-operations.controller';
 describe('PriceOperationsController', () => {
   const prisma = {
     retailer: { findUnique: jest.fn() },
+    retailerListing: { findMany: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
     product: { findMany: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
     priceIngestionAudit: { groupBy: jest.fn(), findFirst: jest.fn() },
   };
@@ -65,6 +66,40 @@ describe('PriceOperationsController', () => {
     prisma.retailer.findUnique.mockResolvedValue(null);
     await expect(controller.retailerHealth('missing')).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.priceIngestionAudit.groupBy).not.toHaveBeenCalled();
+  });
+
+  it('lists only pending retailer listings', async () => {
+    prisma.retailerListing.findMany.mockResolvedValue([{ id: 'listing-1', verificationStatus: 'PENDING' }]);
+    await expect(controller.pendingListings()).resolves.toEqual([{ id: 'listing-1', verificationStatus: 'PENDING' }]);
+    expect(prisma.retailerListing.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { verificationStatus: 'PENDING' },
+      take: 50,
+    }));
+  });
+
+  it('verifies a listing only while it is pending', async () => {
+    prisma.retailerListing.updateMany.mockResolvedValue({ count: 1 });
+    prisma.retailerListing.findUnique.mockResolvedValue({ id: 'listing-1', verificationStatus: 'VERIFIED' });
+    await expect(controller.reviewListing('listing-1', { status: 'VERIFIED' }))
+      .resolves.toMatchObject({ id: 'listing-1', verificationStatus: 'VERIFIED' });
+    expect(prisma.retailerListing.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'listing-1', verificationStatus: 'PENDING' },
+      data: expect.objectContaining({ verificationStatus: 'VERIFIED' }),
+    }));
+  });
+
+  it('rejects a listing that is no longer pending verification', async () => {
+    prisma.retailerListing.updateMany.mockResolvedValue({ count: 0 });
+    prisma.retailerListing.findUnique.mockResolvedValue({ id: 'listing-1' });
+    await expect(controller.reviewListing('listing-1', { status: 'REJECTED' }))
+      .rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('returns not found for an unknown listing review request', async () => {
+    prisma.retailerListing.updateMany.mockResolvedValue({ count: 0 });
+    prisma.retailerListing.findUnique.mockResolvedValue(null);
+    await expect(controller.reviewListing('missing', { status: 'VERIFIED' }))
+      .rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('lists only products awaiting review', async () => {
