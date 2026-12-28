@@ -7,7 +7,7 @@ describe('PriceOperationsController', () => {
     retailerListing: { findMany: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
     product: { findMany: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
     priceIngestionAudit: { groupBy: jest.fn(), findFirst: jest.fn() },
-    operationsReviewAudit: { create: jest.fn(), findMany: jest.fn() },
+    operationsReviewAudit: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn() },
     $transaction: jest.fn(),
   };
   const controller = new PriceOperationsController(prisma as never);
@@ -194,6 +194,36 @@ describe('PriceOperationsController', () => {
 
   it.each(['0', '101', '1.5', 'abc'])('rejects invalid review audit limit %s', async (limit) => {
     await expect(controller.reviewAudits(undefined, undefined, limit)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
+  });
+
+
+  it('uses a stable composite cursor for the next review-audit page', async () => {
+    const cursorDate = new Date('2026-12-28T10:00:00.000Z');
+    prisma.operationsReviewAudit.findUnique.mockResolvedValue({ id: 'audit-20', createdAt: cursorDate });
+    prisma.operationsReviewAudit.findMany.mockResolvedValue([]);
+    await controller.reviewAudits('PRODUCT', undefined, '20', 'audit-20');
+    expect(prisma.operationsReviewAudit.findUnique).toHaveBeenCalledWith({
+      where: { id: 'audit-20' },
+      select: { id: true, createdAt: true },
+    });
+    expect(prisma.operationsReviewAudit.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        entityType: 'PRODUCT',
+        OR: [
+          { createdAt: { lt: cursorDate } },
+          { createdAt: cursorDate, id: { lt: 'audit-20' } },
+        ],
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 20,
+    }));
+  });
+
+  it('rejects an unknown review-audit cursor', async () => {
+    prisma.operationsReviewAudit.findUnique.mockResolvedValue(null);
+    await expect(controller.reviewAudits(undefined, undefined, undefined, 'missing'))
+      .rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
   });
 
