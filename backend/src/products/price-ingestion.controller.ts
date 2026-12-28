@@ -83,19 +83,35 @@ export class PriceIngestionController {
 
       // Trigger matching alerts atomically with the price observation.
       // Notifications are intentionally handled by a separate delivery worker.
-      const triggeredAlerts = await tx.priceAlert.updateMany({
+      const matchingAlerts = await tx.priceAlert.findMany({
         where: {
           productVariantId: listing.productVariantId,
           currency: body.currency,
           status: 'ACTIVE',
           targetAmount: { gte: body.amount },
         },
-        data: { status: 'TRIGGERED' },
+        select: { id: true, userId: true },
       });
+
+      if (matchingAlerts.length > 0) {
+        const alertIds = matchingAlerts.map((alert) => alert.id);
+        await tx.priceAlert.updateMany({
+          where: { id: { in: alertIds }, status: 'ACTIVE' },
+          data: { status: 'TRIGGERED' },
+        });
+        await tx.alertNotification.createMany({
+          data: matchingAlerts.map((alert) => ({
+            userId: alert.userId,
+            priceAlertId: alert.id,
+          })),
+          skipDuplicates: true,
+        });
+      }
 
       return {
         observation,
-        alertsTriggered: triggeredAlerts.count,
+        alertsTriggered: matchingAlerts.length,
+        notificationsQueued: matchingAlerts.length,
       };
     });
   }
