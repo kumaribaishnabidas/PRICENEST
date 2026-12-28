@@ -307,7 +307,13 @@ describe('PriceOperationsController', () => {
     expect(prisma.operationsReviewAudit.findUnique).not.toHaveBeenCalled();
   });
 
-  it('denies machine-key callers access to the operations audit trail', async () => {\n    await expect(controller.reviewAudits({} as never)).rejects.toBeInstanceOf(ForbiddenException);\n    expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();\n    expect(prisma.operationsReviewAudit.findUnique).not.toHaveBeenCalled();\n  });\n\n  it('allows named administrators to read the operations audit trail', async () => {
+  it('denies machine-key callers access to the operations audit trail', async () => {
+    await expect(controller.reviewAudits({} as never)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.operationsReviewAudit.findMany).not.toHaveBeenCalled();
+    expect(prisma.operationsReviewAudit.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('allows named administrators to read the operations audit trail', async () => {
     const request = { operationsActor: { userId: 'admin-1', role: 'ADMIN' as const } };
     prisma.operationsReviewAudit.findMany.mockResolvedValue([]);
     await expect(controller.reviewAudits(request as never)).resolves.toEqual([]);
