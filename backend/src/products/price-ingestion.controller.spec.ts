@@ -4,7 +4,8 @@ import { PriceIngestionController } from './price-ingestion.controller';
 describe('PriceIngestionController', () => {
   const tx = {
     priceObservation: { create: jest.fn() },
-    priceAlert: { updateMany: jest.fn() },
+    priceAlert: { findMany: jest.fn(), updateMany: jest.fn() },
+    alertNotification: { createMany: jest.fn() },
   };
   const prisma = {
     retailerListing: { findUnique: jest.fn() },
@@ -22,7 +23,12 @@ describe('PriceIngestionController', () => {
     jest.clearAllMocks();
     prisma.$transaction.mockImplementation(async (callback: (client: typeof tx) => unknown) => callback(tx));
     tx.priceObservation.create.mockResolvedValue({ id: 'observation-1' });
+    tx.priceAlert.findMany.mockResolvedValue([
+      { id: 'alert-1', userId: 'user-1' },
+      { id: 'alert-2', userId: 'user-2' },
+    ]);
     tx.priceAlert.updateMany.mockResolvedValue({ count: 2 });
+    tx.alertNotification.createMany.mockResolvedValue({ count: 2 });
   });
 
   it('stores the observation and triggers matching alerts in one transaction', async () => {
@@ -42,18 +48,30 @@ describe('PriceIngestionController', () => {
         currency: 'INR',
       }),
     });
-    expect(tx.priceAlert.updateMany).toHaveBeenCalledWith({
+    expect(tx.priceAlert.findMany).toHaveBeenCalledWith({
       where: {
         productVariantId: 'variant-1',
         currency: 'INR',
         status: 'ACTIVE',
         targetAmount: { gte: 450 },
       },
+      select: { id: true, userId: true },
+    });
+    expect(tx.priceAlert.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['alert-1', 'alert-2'] }, status: 'ACTIVE' },
       data: { status: 'TRIGGERED' },
+    });
+    expect(tx.alertNotification.createMany).toHaveBeenCalledWith({
+      data: [
+        { userId: 'user-1', priceAlertId: 'alert-1' },
+        { userId: 'user-2', priceAlertId: 'alert-2' },
+      ],
+      skipDuplicates: true,
     });
     expect(result).toEqual({
       observation: { id: 'observation-1' },
       alertsTriggered: 2,
+      notificationsQueued: 2,
     });
   });
 
