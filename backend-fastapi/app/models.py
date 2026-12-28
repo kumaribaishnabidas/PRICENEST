@@ -31,7 +31,7 @@ class Retailer(Base):
     name: Mapped[str] = mapped_column(String)
     website_url: Mapped[str | None] = mapped_column("websiteUrl", String, nullable=True)
     status: Mapped[str] = mapped_column(SAEnum("ACTIVE", "PAUSED", "DISABLED", name="RetailerStatus"), default="ACTIVE")
-    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
 
 class Product(Base):
     __tablename__ = "Product"
@@ -41,8 +41,8 @@ class Product(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     category: Mapped[str | None] = mapped_column(String, nullable=True)
     status: Mapped[str] = mapped_column(SAEnum("ACTIVE", "INACTIVE", "NEEDS_REVIEW", name="ProductStatus"), default="NEEDS_REVIEW")
-    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime(timezone=True), server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column("updatedAt", DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", DateTime, server_default=func.now())
 
 class ProductVariant(Base):
     __tablename__ = "ProductVariant"
@@ -63,8 +63,8 @@ class RetailerListing(Base):
     title_at_source: Mapped[str] = mapped_column("titleAtSource", String)
     currency: Mapped[str] = mapped_column(String)
     verification_status: Mapped[str] = mapped_column("verificationStatus", SAEnum("PENDING", "VERIFIED", "REJECTED", name="ListingVerificationStatus"), default="PENDING")
-    verification_reviewed_at: Mapped[datetime | None] = mapped_column("verificationReviewedAt", DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime(timezone=True), server_default=func.now())
+    verification_reviewed_at: Mapped[datetime | None] = mapped_column("verificationReviewedAt", DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
 
 class PriceObservation(Base):
     __tablename__ = "PriceObservation"
@@ -74,7 +74,7 @@ class PriceObservation(Base):
     currency: Mapped[str] = mapped_column(String)
     availability: Mapped[str | None] = mapped_column(String, nullable=True)
     source_label: Mapped[str] = mapped_column("sourceLabel", String)
-    observed_at: Mapped[datetime] = mapped_column("observedAt", DateTime(timezone=True))
-    collected_at: Mapped[datetime] = mapped_column("collectedAt", DateTime(timezone=True), server_default=func.now())
+    observed_at: Mapped[datetime] = mapped_column("observedAt", DateTime)
+    collected_at: Mapped[datetime] = mapped_column("collectedAt", DateTime, server_default=func.now())
     shipping_amount: Mapped[Decimal | None] = mapped_column("shippingAmount", Numeric(12, 2), nullable=True)
     external_observation_id: Mapped[str | None] = mapped_column("externalObservationId", String, nullable=True)
