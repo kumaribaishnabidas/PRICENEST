@@ -71,3 +71,19 @@ Operators can inspect possible duplicate catalogue records before approving a su
 Successful product approval/rejection and retailer-listing verification/rejection decisions create an OperationsReviewAudit record in the same database transaction as the status update. Each record stores the entity type and ID, previous status, resulting status, and timestamp. Failed, stale, or repeated decisions do not create a success audit record.
 
 The audit currently records the system-level operations credential context rather than an individual operator identity. Do not treat it as a person-attributed audit trail until operator accounts and authenticated reviewer identities are introduced. The records can be queried with `GET /api/v1/integrations/operations/review-audits?entityType=PRODUCT&entityId=<id>&limit=50`. `entityType` is optional but, when supplied, must be `PRODUCT` or `RETAILER_LISTING`; `entityId` is optional; the limit is 1–100. Results are ordered by `createdAt` and then `id`, both descending, so records sharing a timestamp have a deterministic order. To fetch the next page, pass the last record's `id` as the `cursor` query parameter; the cursor record itself is excluded. An unknown cursor returns `400 Bad Request`.
+
+
+## Named operations operators
+
+The operations API now accepts either the existing high-entropy `X-Price-Operations-Key` for machine-to-machine integrations or a normal PRICENEST access token for an individually provisioned operator. A bearer-token caller must have an active row in `OperationsOperator`; ordinary registered users are not automatically granted operations access.
+
+Operator provisioning is deliberately out-of-band: an administrator with controlled database access must create the operator row after verifying the user's account. For example:
+
+```sql
+INSERT INTO "OperationsOperator" ("id", "userId", "role", "active", "updatedAt")
+VALUES ('ops_<unique-id>', '<verified-user-id>', 'ADMIN', true, CURRENT_TIMESTAMP);
+```
+
+Use `REVIEWER` for routine catalogue and listing decisions, and reserve `ADMIN` for trusted operational administrators. Deactivate access by setting `active = false`; delete the row to revoke the operator assignment entirely. The access token remains subject to its normal expiry and refresh-session revocation.
+
+Product and retailer-listing review audit entries now include nullable `actorUserId`. A decision made with a named operator's bearer token records that user's ID. A machine-key decision has a null actor because a shared credential cannot reliably identify a person. Audit history returns the actor ID for attribution; clients can resolve the user's display details through an appropriately authorized user-management interface. This change does not expose passwords, token values, or shared credentials.
