@@ -16,6 +16,7 @@ describe('ProductsController customer resources', () => {
     },
     productVariant: { findFirst: jest.fn() },
     priceAlert: { findMany: jest.fn(), create: jest.fn(), updateMany: jest.fn(), findFirst: jest.fn() },
+    alertNotification: { findMany: jest.fn() },
   };
   const controller = new ProductsController(prisma as never);
   const request = { user: { id: 'user-1', email: 'user@example.test' } } as never;
@@ -66,6 +67,26 @@ describe('ProductsController customer resources', () => {
       controller.removeWishlistItem(request, 'foreign-wishlist', 'item-1'),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.wishlistItem.delete).not.toHaveBeenCalled();
+  });
+
+  it('lists only the authenticated user notification records', async () => {
+    prisma.alertNotification.findMany.mockResolvedValue([]);
+    await controller.listNotifications(request);
+    expect(prisma.alertNotification.findMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        priceAlertId: true,
+        status: true,
+        attempts: true,
+        lastError: true,
+        createdAt: true,
+        updatedAt: true,
+        sentAt: true,
+      },
+    });
   });
 
   it('pauses only an active alert owned by the authenticated user', async () => {
