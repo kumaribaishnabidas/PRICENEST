@@ -8,6 +8,7 @@ describe('PriceOperationsController', () => {
     product: { findMany: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
     priceIngestionAudit: { groupBy: jest.fn(), findFirst: jest.fn() },
     operationsReviewAudit: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn() },
+    operationsOperator: { findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
     $transaction: jest.fn(),
   };
   const controller = new PriceOperationsController(prisma as never);
@@ -29,6 +30,59 @@ describe('PriceOperationsController', () => {
       outcome: 'ACCEPTED',
       createdAt: new Date('2026-12-28T10:00:00.000Z'),
     });
+  });
+
+  it('requires a named administrator to list operators', async () => {
+    await expect(controller.listOperators({} as never)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.operationsOperator.findMany).not.toHaveBeenCalled();
+  });
+
+  it('lists operators for a named administrator without exposing secrets', async () => {
+    const request = { operationsActor: { userId: 'admin-1', role: 'ADMIN' as const } };
+    prisma.operationsOperator.findMany.mockResolvedValue([{ userId: 'reviewer-1', role: 'REVIEWER', active: true }]);
+    await expect(controller.listOperators(request as never)).resolves.toEqual([
+      { userId: 'reviewer-1', role: 'REVIEWER', active: true },
+    ]);
+    expect(prisma.operationsOperator.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      select: expect.objectContaining({ user: { select: { email: true, fullName: true } } }),
+    }));
+  });
+
+  it('creates an operator only for a named administrator', async () => {
+    const request = { operationsActor: { userId: 'admin-1', role: 'ADMIN' as const } };
+    prisma.operationsOperator.findUnique.mockResolvedValue(null);
+    prisma.operationsOperator.create.mockResolvedValue({ userId: 'user-2', role: 'REVIEWER', active: true });
+    await expect(controller.createOperator(request as never, { userId: ' user-2 ', role: 'REVIEWER' }))
+      .resolves.toMatchObject({ userId: 'user-2', role: 'REVIEWER', active: true });
+    expect(prisma.operationsOperator.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: { userId: 'user-2', role: 'REVIEWER', active: true },
+    }));
+  });
+
+  it('rejects duplicate operator assignments', async () => {
+    const request = { operationsActor: { userId: 'admin-1', role: 'ADMIN' as const } };
+    prisma.operationsOperator.findUnique.mockResolvedValue({ userId: 'user-2' });
+    await expect(controller.createOperator(request as never, { userId: 'user-2', role: 'ADMIN' }))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.operationsOperator.create).not.toHaveBeenCalled();
+  });
+
+  it('allows a named administrator to change an operator role or active state', async () => {
+    const request = { operationsActor: { userId: 'admin-1', role: 'ADMIN' as const } };
+    prisma.operationsOperator.updateMany.mockResolvedValue({ count: 1 });
+    prisma.operationsOperator.findUnique.mockResolvedValue({ userId: 'user-2', role: 'ADMIN', active: false });
+    await expect(controller.updateOperator(request as never, 'user-2', { role: 'ADMIN', active: false }))
+      .resolves.toMatchObject({ userId: 'user-2', role: 'ADMIN', active: false });
+    expect(prisma.operationsOperator.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-2' },
+      data: { role: 'ADMIN', active: false },
+    });
+  });
+
+  it('does not allow machine-key callers to manage operators', async () => {
+    await expect(controller.createOperator({} as never, { userId: 'user-2', role: 'REVIEWER' }))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.operationsOperator.create).not.toHaveBeenCalled();
   });
 
   it('returns aggregate health without exposing individual audit records', async () => {
