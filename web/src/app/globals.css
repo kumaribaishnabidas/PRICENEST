@@ -4,3 +4,15 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 nav{display:flex;flex-direction:column}.palette-backdrop{position:fixed;inset:0;background:#20251f99;display:grid;place-items:start center;padding:14vh 16px 24px;z-index:20}.palette{width:min(100%,520px);background:#f8f7f1;border:1px solid #73786f;padding:20px}.palette .section-head{margin-bottom:12px}.palette>button,.palette>a{display:block;width:100%;text-align:left;padding:12px 8px;border:0;border-top:1px solid #d8d9d1;background:transparent;color:#20251f;font-size:13px;text-decoration:none}.palette>button:focus-visible,.palette>a:focus-visible{outline:2px solid #285744;outline-offset:-2px}.palette .muted{margin:14px 0 0}
+
+
+/* Product workspace additions */
+.secondary{display:inline-flex;align-items:center;justify-content:center;min-height:38px;border:1px solid #aeb5aa;border-radius:2px;background:transparent;color:var(--ink);padding:8px 13px;font-size:11px;font-weight:700}
+.secondary:disabled{opacity:.5;cursor:not-allowed}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.review-item{border-top:1px solid #d8d9d1;padding:15px 0}.review-item>p{font-size:12px;line-height:1.7;color:#5d665d}.review-item .section-head{align-items:center;margin-bottom:8px}
+.review-item label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:700;margin-top:12px}.review-item select{border:1px solid #bfc2b7;background:#fffefa;padding:9px;color:var(--ink)}
+.clause-copy{max-height:180px;overflow:auto;white-space:pre-wrap}.document-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;background:#eeede5;border:1px solid #d4d5cc;padding:16px;font:11px/1.8 var(--mono);color:#454e45}
+.version-list{display:flex;gap:9px;flex-wrap:wrap}.version-choice{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:180px;padding:12px;border:1px solid #c9c9bf;background:transparent;color:var(--ink);text-align:left}
+.version-choice span,.version-choice small,.small-row{font-size:10px;color:var(--muted);overflow-wrap:anywhere}.version-choice.selected{border-color:var(--accent);background:#e9ede6}
+.button-link{display:inline-flex;align-items:center;border:1px solid #aeb5aa;padding:8px 12px;font-size:11px;text-decoration:none}.review-columns{grid-template-columns:repeat(2,minmax(0,1fr))}code{font-family:var(--mono);font-size:10px;overflow-wrap:anywhere}
+@media(max-width:900px){.review-columns{grid-template-columns:1fr}}
