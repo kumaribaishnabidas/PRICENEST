@@ -24,3 +24,20 @@ The endpoint does not return credentials, request headers, provider payloads, cu
 - Zero accepted events does not by itself prove an integration is broken; the provider may have had no new observations.
 - The latest event is the latest recorded accepted or duplicate event. Failed authentication attempts are not represented.
 - This is an operational summary, not a complete monitoring or alerting system. External uptime checks, secret rotation procedures, and alert thresholds remain deployment responsibilities.
+
+## Product catalogue moderation
+
+Product submissions created through `POST /api/v1/products` remain in `NEEDS_REVIEW` and are not visible in public product search until approved.
+
+These operational endpoints use the same dedicated `X-Price-Operations-Key` credential described above:
+
+- `GET /api/v1/integrations/operations/products/pending-review?limit=50` — lists pending products and their submitted variants. The limit is between 1 and 100.
+- `PATCH /api/v1/integrations/operations/products/:productId/review` — approves or rejects a pending product.
+
+Example approval request body:
+
+```json
+{ "status": "ACTIVE" }
+```
+
+Use `INACTIVE` to reject a submission. A decision is accepted only while the product remains in `NEEDS_REVIEW`; a repeated or stale decision returns a conflict rather than silently overwriting a later state. These endpoints do not create retailer listings or verify retailer claims; those remain separate workflows.
