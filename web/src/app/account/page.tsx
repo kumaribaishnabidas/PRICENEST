@@ -36,6 +36,8 @@ export default function AccountPage() {
   },[request]);
 
   useEffect(()=>{
+    const requestedVariant=new URLSearchParams(window.location.search).get("variantId");
+    if(requestedVariant)setTargetVariant(requestedVariant);
     const saved=sessionStorage.getItem("pricenest-session");
     if(!saved){router.replace("/");return;}
     try{const parsed=JSON.parse(saved) as Session;setSession(parsed);void load(parsed.accessToken).catch(e=>setError(e instanceof Error?e.message:"Could not load account data."));}
