@@ -78,6 +78,14 @@ Moves an owned `PAUSED` alert back to `ACTIVE`.
 Moves an owned `ACTIVE`, `PAUSED`, or `TRIGGERED` alert to `ARCHIVED`.
 Archived alerts cannot be resumed through the current API.
 
+### List notification delivery records
+
+`GET /api/v1/products/me/notifications`
+
+Returns the latest 50 notification outbox records owned by the authenticated
+user, including delivery status and retry metadata. This endpoint reports
+delivery state; it does not itself send notifications.
+
 ## Alert evaluation
 
 When a provider submits a new price observation through
