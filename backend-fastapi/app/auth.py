@@ -32,7 +32,7 @@ async def _issue_tokens(session: AsyncSession, user: User) -> dict:
     refresh = _encode({"sub": user.id, "sid": session_id, "type": "refresh"}, settings.jwt_refresh_secret, timedelta(days=settings.refresh_token_days))
     session.add(RefreshSession(id=session_id, user_id=user.id, token_hash=_hash_token(refresh), expires_at=datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_days)))
     await session.commit()
-    return {"access_token": access, "refresh_token": refresh, "token_type": "Bearer", "expires_in": ACCESS_SECONDS}
+    return {"access_token": access, "refresh_token": refresh, "tokenType": "Bearer", "expiresIn": ACCESS_SECONDS}
 
 def _decode_refresh(token: str) -> dict:
     try:
@@ -56,14 +56,14 @@ async def register(body: RegisterRequest, session: AsyncSession = Depends(get_se
     except IntegrityError as exc:
         await session.rollback()
         raise HTTPException(status_code=409, detail="An account with this email already exists.") from exc
-    return {"user": {"id": user.id, "email": user.email, "full_name": user.full_name}, **tokens}
+    return {"user": {"id": user.id, "email": user.email, "fullName": user.full_name}, **tokens}
 
 @router.post("/login")
 async def login(body: LoginRequest, session: AsyncSession = Depends(get_session)):
     user = await session.scalar(select(User).where(User.email == str(body.email).lower()))
     if user is None or not password_hasher.verify(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
-    return {"user": {"id": user.id, "email": user.email, "full_name": user.full_name}, **(await _issue_tokens(session, user))}
+    return {"user": {"id": user.id, "email": user.email, "fullName": user.full_name}, **(await _issue_tokens(session, user))}
 
 @router.post("/refresh")
 async def refresh(body: RefreshRequest, session: AsyncSession = Depends(get_session)):
