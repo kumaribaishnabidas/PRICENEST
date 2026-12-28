@@ -91,13 +91,13 @@ async def search_products(
             },
             "observations": [] if observation is None else [{
                 "id": observation.id,
-                "amount": observation.amount,
+                "amount": str(observation.amount),
                 "currency": observation.currency,
                 "availability": observation.availability,
                 "sourceLabel": observation.source_label,
                 "observedAt": observation.observed_at,
                 "collectedAt": observation.collected_at,
-                "shippingAmount": observation.shipping_amount,
+                "shippingAmount": None if observation.shipping_amount is None else str(observation.shipping_amount),
             }],
         })
 
