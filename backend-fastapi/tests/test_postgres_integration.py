@@ -20,7 +20,6 @@ from app.models import (
     RetailerListing,
     User,
     Wishlist,
-    WishlistItem,
 )
 
 
