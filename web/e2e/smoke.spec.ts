@@ -58,3 +58,27 @@ test('product detail compares verified offers and displays price history', async
   await expect(page.getByText('₹110.00')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Price history'})).toBeVisible();
 });
+
+test('catalogue filters by category and sorts by retailer coverage', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('pricenest-session', JSON.stringify({accessToken:'test-access',refreshToken:'test-refresh',user:{fullName:'Test Shopper',email:'shopper@example.test'}})));
+  const catalogue = [
+    {...product,category:'Stationery',variants:[{id:'variant-1',listings:[{id:'listing-1',retailer:{name:'One Retailer'},observations:[{amount:'100',currency:'INR',observedAt:'2026-12-28T10:00:00.000Z'}]}]}]},
+    {id:'product-2',name:'Archive Notebook',brand:'North Paper',category:'Stationery',description:'A second notebook.',variants:[{id:'variant-2',listings:[
+      {id:'listing-2',retailer:{name:'Retailer Two'},observations:[{amount:'120',currency:'INR',observedAt:'2026-12-28T10:00:00.000Z'}]},
+      {id:'listing-3',retailer:{name:'Retailer Three'},observations:[{amount:'125',currency:'INR',observedAt:'2026-12-28T10:00:00.000Z'}]}
+    ]}]},
+    {id:'product-3',name:'Desk Lamp',brand:'North Light',category:'Lighting',description:'A desk lamp.',variants:[]}
+  ];
+  await page.route('**/api/v1/products?*', route => route.fulfill({json:catalogue}));
+  await page.route('**/api/v1/products/me/wishlists', route => route.fulfill({json:[{id:'wishlist-1',name:'Saved products'}]}));
+  await page.goto('/');
+  await expect(page.getByRole('heading',{name:'Explore products'})).toBeVisible();
+  await page.getByLabel('Sort products').selectOption('OFFERS');
+  const cards = page.locator('.product h3 a');
+  await expect(cards.nth(0)).toHaveText('Archive Notebook');
+  await page.getByLabel('Filter by category').selectOption('Stationery');
+  await expect(cards).toHaveCount(2);
+  await expect(page.getByRole('link',{name:'Desk Lamp'})).toHaveCount(0);
+  await page.getByLabel('Sort products').selectOption('NAME');
+  await expect(cards.nth(0)).toHaveText('Archive Notebook');
+});
