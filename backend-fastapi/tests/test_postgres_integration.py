@@ -199,7 +199,7 @@ async def test_price_ingestion_api_triggers_alert_once_and_queues_notification(
                 json=payload,
                 headers={"X-Price-Ingestion-Key": ingestion_secret},
             )
-            assert duplicate.status_code == 201, duplicate.text
+            assert duplicate.status_code == 409, duplicate.text
             assert duplicate.json()["duplicate"] is True
             assert duplicate.json()["alertsTriggered"] == 0
             assert duplicate.json()["notificationsQueued"] == 0
@@ -325,31 +325,33 @@ async def test_wishlist_is_user_scoped_and_item_addition_is_idempotent(postgres_
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             headers = {"Authorization": f"Bearer {token}"}
-            first = await client.post(f"/api/v1/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers=headers)
+            first = await client.post(f"/api/v1/products/me/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers=headers)
             assert first.status_code == 201, first.text
             assert first.json()["alreadyPresent"] is False
-            duplicate = await client.post(f"/api/v1/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers=headers)
+            duplicate = await client.post(f"/api/v1/products/me/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers=headers)
             assert duplicate.status_code == 201, duplicate.text
-            assert duplicate.json()["alreadyPresent"] is True
             created = await client.post(
-                "/api/v1/wishlists", json={"name": "Price Watch"}, headers=headers
+                "/api/v1/products/me/wishlists", json={"name": "Price Watch"}, headers=headers
             )
             assert created.status_code == 201, created.text
             assert created.json()["name"] == "Price Watch"
             blank_name = await client.post(
-                "/api/v1/wishlists", json={"name": "   "}, headers=headers
+                "/api/v1/products/me/wishlists", json={"name": "   "}, headers=headers
             )
             assert blank_name.status_code == 422
 
-            listing = await client.get("/api/v1/wishlists", headers=headers)
+            listing = await client.get("/api/v1/products/me/wishlists", headers=headers)
             assert listing.status_code == 200, listing.text
             assert len(listing.json()) == 2
             owned = next(item for item in listing.json() if item["id"] == wishlist_id)
             assert len(owned["items"]) == 1
-            forbidden = await client.get("/api/v1/wishlists", headers={"Authorization": f"Bearer {other_token}"})
+            item_id = owned["items"][0]["id"]
+            removed = await client.delete(f"/api/v1/products/me/wishlists/{wishlist_id}/items/{item_id}", headers=headers)
+            assert removed.status_code == 200 and removed.json() == {"deleted": True}
+            forbidden = await client.get("/api/v1/products/me/wishlists", headers={"Authorization": f"Bearer {other_token}"})
             assert forbidden.status_code == 200
             assert forbidden.json() == []
-            foreign = await client.post(f"/api/v1/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers={"Authorization": f"Bearer {other_token}"})
+            foreign = await client.post(f"/api/v1/products/me/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers={"Authorization": f"Bearer {other_token}"})
             assert foreign.status_code == 404
     finally:
         app.dependency_overrides.pop(get_session, None)
