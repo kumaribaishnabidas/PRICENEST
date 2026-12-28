@@ -77,8 +77,8 @@ describe('PriceOperationsController', () => {
     }));
   });
 
-  it('rejects an invalid pending-review limit as a bad request', async () => {
-    await expect(controller.pendingProducts('101')).rejects.toBeInstanceOf(BadRequestException);
+  it.each(['0', '101', '1.5', 'abc'])('rejects invalid pending-review limit %s as a bad request', async (limit) => {
+    await expect(controller.pendingProducts(limit)).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.product.findMany).not.toHaveBeenCalled();
   });
 
