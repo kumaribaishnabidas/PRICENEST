@@ -58,24 +58,24 @@ This is an evidence-based checklist, not a claim of launch readiness. A checked 
 | Pattern | Current status |
 |---|---|
 | Optimistic updates | Not yet; mutations wait for server confirmation |
-| Skeleton loaders | Add to catalogue loading |
-| Command palette | Planned |
+| Skeleton loaders | Implemented for catalogue loading |
+| Command palette | Implemented with Ctrl/Cmd+K quick actions |
 | Persistent sidebar | Desktop sidebar and compact mobile navigation are implemented; device-level verification remains open |
-| Loading, empty and error states | Initial catalogue coverage |
+| Loading, empty and error states | Implemented for catalogue search and empty results |
 | Autosave | Not currently applicable |
-| Debouncing / throttling | Debounced product search to implement |
+| Debouncing / throttling | 350 ms debounced product search and API throttling implemented |
 | Smart validation | Native constraints and API DTO validation |
 | Bulk actions | Not yet |
 | Reusable data table | Not yet |
-| Advanced filters | Category and brand filters to implement |
-| Keyboard shortcuts | Planned |
+| Advanced filters | Not yet; backend supports category filtering but the UI filter is still open |
+| Keyboard shortcuts | Ctrl/Cmd+K, Escape and / to focus search implemented |
 | Tier indicators | Not applicable; no paid tiers |
 | Onboarding capture | Basic registration and initial wishlist |
 | Referral pages | Not applicable until a referral programme exists |
 | Custom 404 | Added |
 | Mobile layouts | Baseline responsive CSS; verify on devices |
 | Destructive action protection | Archive confirmation UI still needed |
-| Graceful error recovery | Retry and session-expiry UX to complete |
+| Graceful error recovery | Catalogue retry implemented; token refresh/session-expiry flow remains open |
 
 ## Release gate
 
