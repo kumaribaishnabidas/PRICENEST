@@ -138,3 +138,23 @@ class AlertNotification(Base):
     created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column("updatedAt", DateTime, server_default=func.now())
     sent_at: Mapped[datetime | None] = mapped_column("sentAt", DateTime, nullable=True)
+
+
+class Wishlist(Base):
+    __tablename__ = "Wishlist"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
+
+
+class WishlistItem(Base):
+    __tablename__ = "WishlistItem"
+    __table_args__ = (
+        UniqueConstraint("wishlistId", "variantId", name="WishlistItem_wishlistId_variantId_key"),
+        Index("WishlistItem_wishlistId_idx", "wishlistId"),
+    )
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    wishlist_id: Mapped[str] = mapped_column("wishlistId", ForeignKey("Wishlist.id", ondelete="CASCADE"))
+    variant_id: Mapped[str] = mapped_column("variantId", ForeignKey("ProductVariant.id", ondelete="CASCADE"))
+    added_at: Mapped[datetime] = mapped_column("addedAt", DateTime, server_default=func.now())
