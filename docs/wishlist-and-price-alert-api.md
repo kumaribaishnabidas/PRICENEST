@@ -58,6 +58,26 @@ The target must be a positive amount with at most two decimal places. Currency m
 
 `GET /api/v1/products/me/price-alerts`
 
+### Pause an active alert
+
+`PATCH /api/v1/products/me/price-alerts/:alertId/pause`
+
+Moves an owned `ACTIVE` alert to `PAUSED`. A paused alert is not evaluated
+against incoming observations.
+
+### Resume a paused alert
+
+`PATCH /api/v1/products/me/price-alerts/:alertId/resume`
+
+Moves an owned `PAUSED` alert back to `ACTIVE`.
+
+### Archive an alert
+
+`PATCH /api/v1/products/me/price-alerts/:alertId/archive`
+
+Moves an owned `ACTIVE`, `PAUSED`, or `TRIGGERED` alert to `ARCHIVED`.
+Archived alerts cannot be resumed through the current API.
+
 ## Alert evaluation
 
 When a provider submits a new price observation through
