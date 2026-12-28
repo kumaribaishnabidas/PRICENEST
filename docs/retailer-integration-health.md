@@ -84,6 +84,6 @@ INSERT INTO "OperationsOperator" ("id", "userId", "role", "active", "updatedAt")
 VALUES ('ops_<unique-id>', '<verified-user-id>', 'ADMIN', true, CURRENT_TIMESTAMP);
 ```
 
-Use `REVIEWER` for routine catalogue and listing decisions, and reserve `ADMIN` for trusted operational administrators. Deactivate access by setting `active = false`; delete the row to revoke the operator assignment entirely. The access token remains subject to its normal expiry and refresh-session revocation.
+The role is persisted for future least-privilege policy; at this stage both active roles can use the operations endpoints. Deactivate access by setting `active = false`; delete the row to revoke the operator assignment entirely. The access token remains subject to its normal expiry and refresh-session revocation.
 
 Product and retailer-listing review audit entries now include nullable `actorUserId`. A decision made with a named operator's bearer token records that user's ID. A machine-key decision has a null actor because a shared credential cannot reliably identify a person. Audit history returns the actor ID for attribution; clients can resolve the user's display details through an appropriately authorized user-management interface. This change does not expose passwords, token values, or shared credentials.
