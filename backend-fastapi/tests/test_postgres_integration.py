@@ -190,6 +190,7 @@ async def test_price_ingestion_api_triggers_alert_once_and_queues_notification(
                 headers={"X-Price-Ingestion-Key": ingestion_secret},
             )
             assert first.status_code == 201, first.text
+            assert {"id", "wishlistId", "variantId", "addedAt"} <= set(first.json())
             assert first.json()["duplicate"] is False
             assert first.json()["alertsTriggered"] == 1
             assert first.json()["notificationsQueued"] == 1
@@ -343,7 +344,9 @@ async def test_wishlist_is_user_scoped_and_matches_nestjs_contract(postgres_sess
             assert listing.status_code == 200, listing.text
             assert len(listing.json()) == 2
             owned = next(item for item in listing.json() if item["id"] == wishlist_id)
+            assert owned["userId"] == user_id
             assert len(owned["items"]) == 1
+            assert owned["items"][0]["wishlistId"] == wishlist_id
             item_id = owned["items"][0]["id"]
             removed = await client.delete(f"/api/v1/products/me/wishlists/{wishlist_id}/items/{item_id}", headers=headers)
             assert removed.status_code == 200 and removed.json() == {"deleted": True}
