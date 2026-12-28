@@ -1,0 +1,76 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { PriceIngestionController } from './price-ingestion.controller';
+
+describe('PriceIngestionController', () => {
+  const tx = {
+    priceObservation: { create: jest.fn() },
+    priceAlert: { updateMany: jest.fn() },
+  };
+  const prisma = {
+    retailerListing: { findUnique: jest.fn() },
+    $transaction: jest.fn(),
+  };
+  const controller = new PriceIngestionController(prisma as never);
+  const body = {
+    amount: 450,
+    currency: 'INR',
+    sourceLabel: 'retailer-feed',
+    observedAt: '2026-12-28T10:00:00.000Z',
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.$transaction.mockImplementation(async (callback: (client: typeof tx) => unknown) => callback(tx));
+    tx.priceObservation.create.mockResolvedValue({ id: 'observation-1' });
+    tx.priceAlert.updateMany.mockResolvedValue({ count: 2 });
+  });
+
+  it('stores the observation and triggers matching alerts in one transaction', async () => {
+    prisma.retailerListing.findUnique.mockResolvedValue({
+      id: 'listing-1',
+      currency: 'INR',
+      productVariantId: 'variant-1',
+    });
+
+    const result = await controller.create('listing-1', body);
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.priceObservation.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        listingId: 'listing-1',
+        amount: 450,
+        currency: 'INR',
+      }),
+    });
+    expect(tx.priceAlert.updateMany).toHaveBeenCalledWith({
+      where: {
+        productVariantId: 'variant-1',
+        currency: 'INR',
+        status: 'ACTIVE',
+        targetAmount: { gte: 450 },
+      },
+      data: { status: 'TRIGGERED' },
+    });
+    expect(result).toEqual({
+      observation: { id: 'observation-1' },
+      alertsTriggered: 2,
+    });
+  });
+
+  it('rejects an observation whose currency differs from the listing', async () => {
+    prisma.retailerListing.findUnique.mockResolvedValue({
+      id: 'listing-1',
+      currency: 'USD',
+      productVariantId: 'variant-1',
+    });
+
+    await expect(controller.create('listing-1', body)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects unknown listings', async () => {
+    prisma.retailerListing.findUnique.mockResolvedValue(null);
+    await expect(controller.create('missing', body)).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
