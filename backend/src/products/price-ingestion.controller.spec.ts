@@ -94,6 +94,7 @@ describe('PriceIngestionController', () => {
   it('rejects an observation whose currency differs from the listing', async () => {
     prisma.retailerListing.findUnique.mockResolvedValue({
       id: 'listing-1',
+      retailerId: 'retailer-1',
       currency: 'USD',
       productVariantId: 'variant-1',
     });
@@ -111,6 +112,7 @@ describe('PriceIngestionController', () => {
   it('returns an existing observation for a repeated provider observation ID without triggering alerts again', async () => {
     prisma.retailerListing.findUnique.mockResolvedValue({
       id: 'listing-1',
+      retailerId: 'retailer-1',
       currency: 'INR',
       productVariantId: 'variant-1',
     });
@@ -141,6 +143,7 @@ describe('PriceIngestionController', () => {
   it('persists the provider observation ID for a new observation', async () => {
     prisma.retailerListing.findUnique.mockResolvedValue({
       id: 'listing-1',
+      retailerId: 'retailer-1',
       currency: 'INR',
       productVariantId: 'variant-1',
     });
@@ -161,6 +164,7 @@ describe('PriceIngestionController', () => {
   it('rejects a blank provider observation ID', async () => {
     prisma.retailerListing.findUnique.mockResolvedValue({
       id: 'listing-1',
+      retailerId: 'retailer-1',
       currency: 'INR',
       productVariantId: 'variant-1',
     });
