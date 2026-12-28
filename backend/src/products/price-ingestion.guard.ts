@@ -28,17 +28,22 @@ export class PriceIngestionGuard implements CanActivate {
     }
 
     const retailerKeyName = `PRICE_INGESTION_API_KEY_${listing.retailer.id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
-    const retailerKey = process.env[retailerKeyName];
+    const configuredKeys = [
+      process.env[retailerKeyName],
+      process.env[`${retailerKeyName}_PREVIOUS`],
+    ].filter((value): value is string => typeof value === 'string' && value.length >= 32);
     const allowLegacyKey = process.env.PRICE_INGESTION_ALLOW_LEGACY_SHARED_KEY === 'true';
-    const configuredKey = retailerKey || (allowLegacyKey ? process.env.PRICE_INGESTION_API_KEY : undefined);
-
-    if (!configuredKey || configuredKey.length < 32) {
-      throw new UnauthorizedException('Price ingestion credentials are invalid.');
+    if (allowLegacyKey) {
+      const legacyKey = process.env.PRICE_INGESTION_API_KEY;
+      if (legacyKey && legacyKey.length >= 32) configuredKeys.push(legacyKey);
     }
 
-    const expected = Buffer.from(configuredKey, 'utf8');
     const actual = Buffer.from(suppliedKey, 'utf8');
-    if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+    const matches = configuredKeys.some((configuredKey) => {
+      const expected = Buffer.from(configuredKey, 'utf8');
+      return expected.length === actual.length && timingSafeEqual(expected, actual);
+    });
+    if (!matches) {
       throw new UnauthorizedException('Price ingestion credentials are invalid.');
     }
 
