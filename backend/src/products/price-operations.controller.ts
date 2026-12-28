@@ -1,9 +1,29 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Query, Req, UseGuards } from '@nestjs/common';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { IsBoolean, IsIn, IsString, MaxLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { PriceOperationsGuard } from './price-operations.guard';
 import { findProductMatchCandidates } from './product-matching';
 import { OperationsAuthenticatedRequest } from './price-operations.guard';
+
+
+class CreateOperatorDto {
+  @IsString()
+  @MaxLength(128)
+  userId!: string;
+
+  @IsIn(['REVIEWER', 'ADMIN'])
+  role!: 'REVIEWER' | 'ADMIN';
+}
+
+class UpdateOperatorDto {
+  @IsIn(['REVIEWER', 'ADMIN'])
+  @IsOptional()
+  role?: 'REVIEWER' | 'ADMIN';
+
+  @IsBoolean()
+  @IsOptional()
+  active?: boolean;
+}
 
 class ReviewListingDto {
   @IsString()
@@ -21,6 +41,75 @@ class ReviewProductDto {
 @UseGuards(PriceOperationsGuard)
 export class PriceOperationsController {
   constructor(private readonly prisma: PrismaService) {}
+
+  private assertNamedAdmin(request: OperationsAuthenticatedRequest) {
+    if (!request.operationsActor || request.operationsActor.role !== 'ADMIN') {
+      throw new ForbiddenException('Only named operations administrators can manage operators.');
+    }
+  }
+
+  @Get('operators')
+  async listOperators(@Req() request: OperationsAuthenticatedRequest) {
+    this.assertNamedAdmin(request);
+    return this.prisma.operationsOperator.findMany({
+      orderBy: { createdAt: 'asc' },
+      select: {
+        userId: true,
+        role: true,
+        active: true,
+        createdAt: true,
+        updatedAt: true,
+        user: { select: { email: true, fullName: true } },
+      },
+    });
+  }
+
+  @Post('operators')
+  async createOperator(
+    @Req() request: OperationsAuthenticatedRequest,
+    @Body() body: CreateOperatorDto,
+  ) {
+    this.assertNamedAdmin(request);
+    const userId = body.userId.trim();
+    if (!userId) throw new BadRequestException('userId is required.');
+    const existing = await this.prisma.operationsOperator.findUnique({ where: { userId }, select: { userId: true } });
+    if (existing) throw new ConflictException('This user is already an operations operator.');
+    try {
+      return await this.prisma.operationsOperator.create({
+        data: { userId, role: body.role, active: true },
+        select: { userId: true, role: true, active: true, createdAt: true, updatedAt: true },
+      });
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'P2003') {
+        throw new NotFoundException('User account was not found.');
+      }
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
+        throw new ConflictException('This user is already an operations operator.');
+      }
+      throw error;
+    }
+  }
+
+  @Patch('operators/:userId')
+  async updateOperator(
+    @Req() request: OperationsAuthenticatedRequest,
+    @Param('userId') userId: string,
+    @Body() body: UpdateOperatorDto,
+  ) {
+    this.assertNamedAdmin(request);
+    if (body.role === undefined && body.active === undefined) {
+      throw new BadRequestException('At least one of role or active must be supplied.');
+    }
+    const result = await this.prisma.operationsOperator.updateMany({
+      where: { userId },
+      data: { ...(body.role !== undefined ? { role: body.role } : {}), ...(body.active !== undefined ? { active: body.active } : {}) },
+    });
+    if (result.count === 0) throw new NotFoundException('Operations operator was not found.');
+    return this.prisma.operationsOperator.findUnique({
+      where: { userId },
+      select: { userId: true, role: true, active: true, createdAt: true, updatedAt: true },
+    });
+  }
 
 
   @Get('listings/pending-review')
