@@ -47,9 +47,22 @@ export class PriceOperationsController {
 
   @Patch('listings/:listingId/review')
   async reviewListing(@Param('listingId') listingId: string, @Body() body: ReviewListingDto) {
-    const updated = await this.prisma.retailerListing.updateMany({
-      where: { id: listingId, verificationStatus: 'PENDING' },
-      data: { verificationStatus: body.status, verificationReviewedAt: new Date() },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.retailerListing.updateMany({
+        where: { id: listingId, verificationStatus: 'PENDING' },
+        data: { verificationStatus: body.status, verificationReviewedAt: new Date() },
+      });
+      if (result.count === 1) {
+        await tx.operationsReviewAudit.create({
+          data: {
+            entityType: 'RETAILER_LISTING',
+            entityId: listingId,
+            previousStatus: 'PENDING',
+            newStatus: body.status,
+          },
+        });
+      }
+      return result;
     });
     if (updated.count === 0) {
       const listing = await this.prisma.retailerListing.findUnique({ where: { id: listingId }, select: { id: true } });
@@ -136,9 +149,22 @@ export class PriceOperationsController {
     @Param('productId') productId: string,
     @Body() body: ReviewProductDto,
   ) {
-    const updated = await this.prisma.product.updateMany({
-      where: { id: productId, status: 'NEEDS_REVIEW' },
-      data: { status: body.status },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.product.updateMany({
+        where: { id: productId, status: 'NEEDS_REVIEW' },
+        data: { status: body.status },
+      });
+      if (result.count === 1) {
+        await tx.operationsReviewAudit.create({
+          data: {
+            entityType: 'PRODUCT',
+            entityId: productId,
+            previousStatus: 'NEEDS_REVIEW',
+            newStatus: body.status,
+          },
+        });
+      }
+      return result;
     });
     if (updated.count === 0) {
       const product = await this.prisma.product.findUnique({
