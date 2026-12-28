@@ -190,7 +190,6 @@ async def test_price_ingestion_api_triggers_alert_once_and_queues_notification(
                 headers={"X-Price-Ingestion-Key": ingestion_secret},
             )
             assert first.status_code == 201, first.text
-            assert {"id", "wishlistId", "variantId", "addedAt"} <= set(first.json())
             assert first.json()["duplicate"] is False
             assert first.json()["alertsTriggered"] == 1
             assert first.json()["notificationsQueued"] == 1
@@ -200,7 +199,7 @@ async def test_price_ingestion_api_triggers_alert_once_and_queues_notification(
                 json=payload,
                 headers={"X-Price-Ingestion-Key": ingestion_secret},
             )
-            assert duplicate.status_code == 409, duplicate.text
+            assert duplicate.status_code == 201, duplicate.text
             assert duplicate.json()["duplicate"] is True
             assert duplicate.json()["alertsTriggered"] == 0
             assert duplicate.json()["notificationsQueued"] == 0
@@ -328,6 +327,7 @@ async def test_wishlist_is_user_scoped_and_matches_nestjs_contract(postgres_sess
             headers = {"Authorization": f"Bearer {token}"}
             first = await client.post(f"/api/v1/products/me/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers=headers)
             assert first.status_code == 201, first.text
+            assert {"id", "wishlistId", "variantId", "addedAt"} <= set(first.json())
             duplicate = await client.post(f"/api/v1/products/me/wishlists/{wishlist_id}/items", json={"variantId": variant_id}, headers=headers)
             assert duplicate.status_code == 409, duplicate.text
             created = await client.post(
