@@ -35,3 +35,15 @@ test('unknown routes render the custom not-found page', async ({ page }) => {
   await page.goto('/route-that-does-not-exist');
   await expect(page.getByText('This page is not available.')).toBeVisible();
 });
+
+test('account workspace loads wishlists, alerts and notification delivery', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('pricenest-session', JSON.stringify({accessToken:'test-access',refreshToken:'test-refresh',user:{fullName:'Test Shopper',email:'shopper@example.test'}})));
+  await page.route('**/api/v1/products/me/wishlists', route => route.fulfill({json:[{id:'wishlist-1',name:'Saved products',items:[{id:'item-1',variantId:'variant-1',addedAt:'2026-12-28T10:00:00.000Z'}]}]}));
+  await page.route('**/api/v1/products/me/price-alerts', route => route.fulfill({json:[{id:'alert-1',productVariantId:'variant-1',targetAmount:'90',currency:'INR',status:'ACTIVE',createdAt:'2026-12-28T10:00:00.000Z'}]}));
+  await page.route('**/api/v1/products/me/notifications', route => route.fulfill({json:[{id:'notice-1',priceAlertId:'alert-1',status:'PENDING',attempts:0,createdAt:'2026-12-28T10:00:00.000Z'}]}));
+  await page.goto('/account');
+  await expect(page.getByRole('heading',{name:'Your saved products.'})).toBeVisible();
+  await expect(page.getByText('Saved products')).toBeVisible();
+  await expect(page.getByText('INR 90')).toBeVisible();
+  await expect(page.getByText('PENDING')).toBeVisible();
+});
