@@ -15,3 +15,17 @@ def test_register_rejects_short_password():
 def test_login_rejects_invalid_email():
     response = client.post("/api/v1/auth/login", json={"email": "invalid", "password": "password"})
     assert response.status_code == 422
+
+from app.schemas import RefreshRequest, RegisterRequest
+
+def test_auth_requests_accept_existing_camel_case_contract():
+    refresh = RefreshRequest.model_validate({"refreshToken": "r" * 32})
+    assert refresh.refresh_token == "r" * 32
+    registration = {
+        "email": "new-user@example.com",
+        "password": "long-enough-password",
+        "fullName": "New User",
+        
+    }
+    parsed = RegisterRequest.model_validate(registration)
+    assert parsed.full_name == "New User"
