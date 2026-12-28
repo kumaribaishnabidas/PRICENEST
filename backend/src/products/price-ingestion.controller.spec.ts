@@ -135,4 +135,17 @@ describe('PriceIngestionController', () => {
     });
   });
 
+  it('rejects a blank provider observation ID', async () => {
+    prisma.retailerListing.findUnique.mockResolvedValue({
+      id: 'listing-1',
+      currency: 'INR',
+      productVariantId: 'variant-1',
+    });
+
+    await expect(
+      controller.create('listing-1', { ...body, externalObservationId: '   ' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
 });
