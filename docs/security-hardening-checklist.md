@@ -17,9 +17,10 @@ This checklist is not a certification. Mark items complete only with code and te
 - [ ] Add strict payload limits and ingestion rate limits.
 - [ ] Validate external payloads against provider-specific schemas.
 - [ ] Store provider credentials in a production secret manager.
-- [ ] Scan current tree and Git history for leaked secrets.
+- [x] Gitleaks CI scans repository content/history; keep production provider credentials in a secret manager.
 ## API and browser controls
 - [x] API adds baseline security headers including nosniff, frame denial, referrer policy, permissions policy, and a restrictive API content policy.
+- [x] Next.js web client adds CSP, nosniff, frame denial, referrer policy, permissions policy and production-only HSTS; validate the policy against the final deployment origin.
 - [x] CORS uses an exact comma-separated origin allowlist from CORS_ORIGINS; wildcard credentials are not enabled.
 - [ ] Replace in-memory throttling with a shared Redis-backed store before multi-instance deployment.
 - [ ] Disable debug mode and return generic internal errors in production.
