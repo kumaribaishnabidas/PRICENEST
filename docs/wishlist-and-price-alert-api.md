@@ -89,10 +89,14 @@ An alert is marked `TRIGGERED` when the observed amount is less than or equal
 to its target amount. The ingestion response includes `alertsTriggered`, the
 number of alerts transitioned by that observation.
 
-This is database state evaluation only. Notification delivery, retry handling,
-and alert pause/archive endpoints are not implemented yet. A separate worker
-should own delivery so a provider ingestion request does not depend on an
-external messaging service.
+For each matching alert, the same transaction also creates a durable
+`AlertNotification` outbox record with `PENDING` status. The ingestion
+response reports both `alertsTriggered` and `notificationsQueued`.
+
+The outbox currently records delivery state and retry metadata, but no worker
+or external email/push delivery provider is connected yet. A separate worker
+can claim pending records, update attempts and delivery status, and retry
+failures without losing the notification intent if the API process stops.
 
 ## Error responses
 
