@@ -22,3 +22,59 @@ class RefreshSession(Base):
     expires_at: Mapped[datetime] = mapped_column("expiresAt", DateTime)
     revoked_at: Mapped[datetime | None] = mapped_column("revokedAt", DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
+
+from sqlalchemy import Enum as SAEnum, ForeignKey, JSON, Numeric, Text
+
+class Retailer(Base):
+    __tablename__ = "Retailer"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String)
+    website_url: Mapped[str | None] = mapped_column("websiteUrl", String, nullable=True)
+    status: Mapped[str] = mapped_column(SAEnum("ACTIVE", "PAUSED", "DISABLED", name="RetailerStatus"), default="ACTIVE")
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime(timezone=True), server_default=func.now())
+
+class Product(Base):
+    __tablename__ = "Product"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String)
+    brand: Mapped[str | None] = mapped_column(String, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str | None] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(SAEnum("ACTIVE", "INACTIVE", "NEEDS_REVIEW", name="ProductStatus"), default="NEEDS_REVIEW")
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", DateTime(timezone=True), server_default=func.now())
+
+class ProductVariant(Base):
+    __tablename__ = "ProductVariant"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    product_id: Mapped[str] = mapped_column("productId", ForeignKey("Product.id", ondelete="CASCADE"))
+    sku: Mapped[str | None] = mapped_column(String, nullable=True)
+    gtin: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
+    mpn: Mapped[str | None] = mapped_column(String, nullable=True)
+    attributes: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+class RetailerListing(Base):
+    __tablename__ = "RetailerListing"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    retailer_id: Mapped[str] = mapped_column("retailerId", ForeignKey("Retailer.id", ondelete="RESTRICT"))
+    product_variant_id: Mapped[str] = mapped_column("productVariantId", ForeignKey("ProductVariant.id", ondelete="RESTRICT"))
+    external_id: Mapped[str | None] = mapped_column("externalId", String, nullable=True)
+    product_url: Mapped[str] = mapped_column("productUrl", String)
+    title_at_source: Mapped[str] = mapped_column("titleAtSource", String)
+    currency: Mapped[str] = mapped_column(String)
+    verification_status: Mapped[str] = mapped_column("verificationStatus", SAEnum("PENDING", "VERIFIED", "REJECTED", name="ListingVerificationStatus"), default="PENDING")
+    verification_reviewed_at: Mapped[datetime | None] = mapped_column("verificationReviewedAt", DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime(timezone=True), server_default=func.now())
+
+class PriceObservation(Base):
+    __tablename__ = "PriceObservation"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    listing_id: Mapped[str] = mapped_column("listingId", ForeignKey("RetailerListing.id", ondelete="CASCADE"))
+    amount: Mapped[float] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(String)
+    availability: Mapped[str | None] = mapped_column(String, nullable=True)
+    source_label: Mapped[str] = mapped_column("sourceLabel", String)
+    observed_at: Mapped[datetime] = mapped_column("observedAt", DateTime(timezone=True))
+    collected_at: Mapped[datetime] = mapped_column("collectedAt", DateTime(timezone=True), server_default=func.now())
+    shipping_amount: Mapped[float | None] = mapped_column("shippingAmount", Numeric(12, 2), nullable=True)
+    external_observation_id: Mapped[str | None] = mapped_column("externalObservationId", String, nullable=True)
