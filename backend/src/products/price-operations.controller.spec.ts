@@ -290,4 +290,26 @@ describe('PriceOperationsController', () => {
       .rejects.toBeInstanceOf(NotFoundException);
   });
 
+
+  it('records the authenticated operator identity on a product review', async () => {
+    prisma.product.updateMany.mockResolvedValue({ count: 1 });
+    prisma.product.findUnique.mockResolvedValue({
+      id: 'product-1',
+      name: 'Sample product',
+      status: 'ACTIVE',
+    });
+    const request = {
+      operationsActor: { userId: 'operator-user-7', role: 'REVIEWER' as const },
+    };
+    await controller.reviewProduct('product-1', { status: 'ACTIVE' }, request as never);
+    expect(prisma.operationsReviewAudit.create).toHaveBeenCalledWith({
+      data: {
+        entityType: 'PRODUCT',
+        entityId: 'product-1',
+        actorUserId: 'operator-user-7',
+        previousStatus: 'NEEDS_REVIEW',
+        newStatus: 'ACTIVE',
+      },
+    });
+  });
 });
